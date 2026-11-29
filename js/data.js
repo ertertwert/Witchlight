@@ -50,6 +50,8 @@ const WEAPONS = {
   revolver: {weight:1.5, icon:'gun', name:'REVOLVER',       skill:'guns',     ap:4, dmg:[8,14],  type:'physical', acc:15, range:8, mag:6, ammo:'rounds', look:'revolver'},
   rifle:    {weight:4, icon:'rifle', name:'LONG RIFLE',     skill:'guns',     ap:5, dmg:[12,20], type:'physical', acc:20, range:14, mag:5, ammo:'rounds', str:5, look:'rifle'},
   arcPistol:{weight:2, icon:'arc', name:'ARC PISTOL',     skill:'relic',    ap:4, dmg:[9,15],  type:'burn',     acc:15, range:8, mag:10, ammo:'cells', look:'arc'},
+  sabre:    {weight:2, icon:'knife', name:'GRAVE SABRE',    skill:'melee',    ap:3, dmg:[8,13],  type:'physical', acc:15, range:1, crit:5, look:'knife'},
+  carbine:  {weight:3, icon:'rifle', name:"REEVE'S CARBINE", skill:'guns',     ap:4, dmg:[10,17], type:'physical', acc:20, range:10, mag:8, ammo:'rounds', look:'rifle'},
   throwKnife:{weight:0.3, icon:'knife', name:'THROWING KNIFE',skill:'throwing', ap:3, dmg:[4,8],   type:'physical', acc:15, range:5, thrown:true, look:'knife'}
 };
 
@@ -86,6 +88,7 @@ const STACKS = {
   ashbloom: {name:'ASHBLOOM',    weight:0.1,  icon:'leaf',    about:'A GREY HERB THAT GROWS WHERE FIRES DIED. FOUND BY FORAGING AT CAMP.'},
   hide:     {name:'HOUND HIDE',  weight:0.6,  icon:'hide',    about:'CINDER-TOUGH SKIN FROM AN ASH HOUND.'},
   glass:    {name:'BARROW GLASS', weight:0.3, icon:'shard',   about:'A HUMMING SHARD FROM THE GLASS BARROW. IT HOLDS A CHARGE.'},
+  core:     {name:'ARCHIVE CORE', weight:1, icon:'cell', quest:true, about:'A WARM BRICK OF OLD-WORLD MEMORY. THE REEVE OF CINDERFORD WANTS IT.'},
   ledger:   {name:'CARAVAN LEDGER', weight:0.3, icon:'ledger', quest:true, about:'THE BOOK OF A CARAVAN THAT NEVER ARRIVED.'},
   toolRoll: {name:'TOOL ROLL',   weight:1,    icon:'pouch',   about:'PLIERS, FILES AND WIRE FOR TINKERING. NO USE YET.'},
   lockpicks:{name:'LOCKPICKS',   weight:0.2,  icon:'pouch',   about:'FOR LOCKS + TRAPS. NO LOCKS IN THIS RUIN YET.'},
@@ -145,8 +148,36 @@ const ENEMIES = {
     AGI:7, PER:6, LCK:3,
     notice:7,                       // (guess) tiles at which it spots you
     attack:{name:'BITE', skill:50, ap:3, dmg:[4,8], type:'physical', acc:15, crit:3, range:1},
-    xp:40}                          // (guess)
+    hound:true, xp:40},             // (guess)
+  /* Everything below is (guess). look: drawn from the hero's layers instead of the hound picture.
+     tone: skin colours for things that are not people. dies: how the log says it ends. */
+  blightHound:{name:'BLIGHT HOUND', hp:34, ap:8, evasion:14, armour:{physical:1, burn:0}, ward:20,
+    AGI:7, PER:6, LCK:3, notice:7, hound:true, tint:true,
+    attack:{name:'BITE', skill:58, ap:3, dmg:[5,10], type:'physical', acc:15, crit:4, range:1, blight:1},     // its bite leaves Blight unless you resist
+    xp:60},
+  reaver:{name:'REAVER', hp:34, ap:7, evasion:10, armour:{physical:2, burn:1}, ward:0,
+    AGI:5, PER:5, LCK:3, notice:5, reaver:true, dies:'FALLS IN THE DUST.',
+    look:{armour:'leathers', head:'hood', weapon:'club', skin:1, hair:0},
+    attack:{name:'CLUB', skill:55, ap:4, dmg:[6,11], type:'physical', acc:10, crit:3, range:1},
+    xp:60},
+  reaverGun:{name:'REAVER GUNNER', hp:26, ap:7, evasion:12, armour:{physical:1, burn:0}, ward:0,
+    AGI:6, PER:6, LCK:3, notice:6, reaver:true, dies:'FALLS IN THE DUST.',
+    look:{armour:'clothes', head:'hat', weapon:'revolver', skin:0, hair:1},
+    attack:{name:'REVOLVER', skill:55, ap:4, dmg:[6,12], type:'physical', acc:15, crit:3, range:7},
+    xp:70},
+  wight:{name:'CINDER WIGHT', hp:45, ap:6, evasion:6, armour:{physical:3, burn:6}, ward:30,
+    AGI:4, PER:5, LCK:2, notice:5, dies:'COMES APART IN A SIGH OF ASH.',
+    look:{armour:'coat', head:'hood', weapon:'none', skin:0, hair:3, tone:['m3','m2']},
+    attack:{name:'BURNING TOUCH', skill:60, ap:3, dmg:[6,12], type:'burn', acc:15, crit:3, range:1},
+    xp:90},
+  sentry:{name:'RUST SENTRY', hp:38, ap:6, evasion:6, armour:{physical:5, burn:1}, ward:50,
+    AGI:4, PER:6, LCK:2, notice:6, dies:'LOCKS UP AND TOPPLES.',
+    look:{armour:'plate', head:'helm', weapon:'arc', skin:0, hair:3, tone:['c3','c1']},
+    attack:{name:'ARC BOLT', skill:55, ap:4, dmg:[7,12], type:'burn', acc:15, crit:3, range:8},
+    xp:90}
 };
+/* Which letter in an area's object grid stands for which enemy. */
+const ENEMY_CODES = { h:'ashHound', y:'blightHound', v:'reaver', g:'reaverGun', z:'wight', e:'sentry' };
 
 const RANDOM_NAMES = ['MARA','JONAH','WREN','CASS','ODELL','TAMSIN','BRAM','ISOLDE','RHETT','NELL','CORBIN','SABLE'];
 /* Cosmetic choices. Values are palette colour names: [light, shade]. */

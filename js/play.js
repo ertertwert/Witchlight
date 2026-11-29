@@ -42,7 +42,19 @@ Screens.play = function(dt){
 /* Walk next to a container if needed, then show what is inside. */
 async function openContainer(w, box, path){
   if (path.length) await heroWalk(w, path);
-  if (w.mode === 'explore' && tileDist(w.hero, box) <= 1 && !w.busy){ Loot.container = box; App.overlay = 'loot'; }
+  if (w.mode !== 'explore' || tileDist(w.hero, box) > 1 || w.busy) return;
+  if (box.lock){
+    const why = lockBlocker(w.hero, box);
+    if (why){ say(w, 'THE ' + box.name + ' IS LOCKED. ' + why + '.', 'h3'); return; }
+    box.lock = 0; say(w, 'YOU PICK THE LOCK ON THE ' + box.name + '.', 'b3');
+  }
+  Loot.container = box; App.overlay = 'loot';
+}
+/* A locked container needs lockpicks and enough Locks + Traps. Returns what is missing, or null. */
+function lockBlocker(ch, box){
+  if (!stackCount(ch, 'lockpicks')) return 'NEEDS LOCKPICKS';
+  if (ch.skills.locks < box.lock) return 'NEEDS LOCKS + TRAPS ' + box.lock + ' (YOURS ' + ch.skills.locks + ')';
+  return null;
 }
 
 /* ---------- what is the pointer over? ---------- */
@@ -55,7 +67,7 @@ function findHover(w, ox, oy){
   if (combat && w.turn !== hero) return null;
   /* an enemy's picture is taller than its tile, so test the picture first */
   const enemy = w.enemies.filter(e => e.alive).sort((a, b) => (b.i + b.j) - (a.i + a.j)).find(e => {
-    const [sx, sy] = actorScreen(e, ox, oy); return pointerIn(sx - 12, sy - 14, 24, 17); });
+    const [sx, sy] = actorScreen(e, ox, oy); return e.def.look ? pointerIn(sx - 7, sy - 27, 14, 30) : pointerIn(sx - 12, sy - 14, 24, 17); });
   if (enemy && combat){
     if (w.casting !== null){ const spell = hero.spells[w.casting]; return { type:'cast', target:enemy, spell, ...spellOptions(w, spell, enemy) }; }
     return { type:'attack', target:enemy, ...attackOptions(w, enemy) };
@@ -87,6 +99,7 @@ function findHover(w, ox, oy){
 function hoverHint(w, h){
   if (!h) return null;
   if (h.type === 'talk') return h.npc.name + ', ' + h.npc.person.role + ': CLICK TO TALK';
+  if (h.type === 'loot' && h.box.lock && !h.blocked) return h.box.name + ': LOCKED. ' + (lockBlocker(w.hero, h.box) || 'CLICK TO PICK THE LOCK');
   if (h.type === 'loot') return h.box.name + (h.blocked ? ': FINISH THE FIGHT FIRST' : h.box.items.length ? ': CLICK TO OPEN' : ': EMPTY');
   if (h.type === 'move' && h.exit && !h.tooFar) return w.mode === 'combat' ? 'BREAK AWAY: ' + h.path.length + ' AP, IF NO ENEMY IS NEXT TO YOU' : 'LEAVE FOR THE WORLD MAP';
   if (h.type === 'move') return w.mode !== 'combat' ? null : (h.tooFar ? 'TOO FAR: ' : 'MOVE: ') + h.path.length + ' AP';
@@ -138,14 +151,14 @@ function drawWorld(w, ox, oy, hover){
     if (!a.alive){ if (a.kind === 'enemy'){ rect(sx - 4, sy, 8, 2, 'c1'); rect(sx - 2, sy - 1, 5, 1, 'c2'); px(sx + 1, sy - 1, 'h2'); } continue; }
     const jolt = a.shake > 0 ? ((a.shake / 45 | 0) % 2 ? 1 : -1) : 0;
     things.push({ depth: a.x + a.y + .5, x: sx + jolt, y: sy, shadow: true, flip: a.facing > 0,
-      sprite: () => a.kind === 'hero' ? heroSprite(lookOf(a), a.walkFrame || 0) : a.kind === 'npc' ? heroSprite(a.person.look) : a.kind === 'ally' ? heroSprite(a.def.look, a.walkFrame || 0) : houndSprite(a.walkFrame || 0) });
+      sprite: () => a.kind === 'hero' ? heroSprite(lookOf(a), a.walkFrame || 0) : a.kind === 'npc' ? heroSprite(a.person.look) : a.kind === 'ally' || a.def.look ? heroSprite(a.def.look, a.walkFrame || 0) : houndSprite(a.walkFrame || 0, a.def.tint) });
   }
   things.sort((p, q) => p.depth - q.depth);
   for (const t of things) if (t.shadow) stamp(shadowSprite(), t.x + 3, t.y + 1);
   for (const t of things) stamp(t.sprite(), t.x, t.y, t.flip);
 
   /* a glint over containers that still hold something */
-  for (const box of w.containers) if (box.items.length && (performance.now() / 350 | 0) % 3){
+  for (const box of w.containers) if (box.items.length && !box.lock && (performance.now() / 350 | 0) % 3){
     const [x, y] = tilePos(box.i, box.j), top = oy + y - (box.code === 'L' ? 28 : box.code === 'c' ? 20 : 12);
     px(ox + x, top, 'b3'); px(ox + x - 1, top + 1, 'b3'); px(ox + x + 1, top + 1, 'b3'); px(ox + x, top + 2, 'b3'); px(ox + x, top + 1, 'w');
   }
@@ -155,8 +168,9 @@ function drawWorld(w, ox, oy, hover){
   }
   if (combat) for (const e of w.enemies) if (e.alive){
     const [sx, sy] = actorScreen(e, ox, oy);
-    rect(sx - 9, sy - 21, 18, 3, 'k'); rect(sx - 8, sy - 20, Math.ceil(16 * e.hp / e.maxHp), 1, 'h3');
-    if (e.conditions.frightened) text('FEAR', sx - 7, sy - 28, 'm3');
+    const top = e.def.look ? sy - 33 : sy - 21;                 // people stand taller than hounds
+    rect(sx - 9, top, 18, 3, 'k'); rect(sx - 8, top + 1, Math.ceil(16 * e.hp / e.maxHp), 1, 'h3');
+    if (e.conditions.frightened) text('FEAR', sx - 7, top - 7, 'm3');
   }
   for (const s of w.shots){
     const sx = ox + (s.x - s.y) * 16, sy = oy + (s.x + s.y) * 8 - 13;
@@ -261,8 +275,8 @@ function drawWonPanel(w){
   const hero = w.hero;
   frame(82, 52, 220, 70, 'u1');
   const up = w.levelsGained > 0, left = w.enemies.filter(e => e.alive).length;
-  textCentre(up ? 'LEVEL ' + hero.level + '!' : left ? 'THE FIGHT IS WON' : 'THE RUIN FALLS QUIET', 192, 60, 'm2', 2);
-  textCentre(w.fightKills + (w.fightKills === 1 ? ' ASH HOUND' : ' ASH HOUNDS') + ' DEFEATED. +' + w.xpGained + ' XP.', 192, 78, 'w');
+  textCentre(up ? 'LEVEL ' + hero.level + '!' : left ? 'THE FIGHT IS WON' : 'IT ALL FALLS QUIET', 192, 60, 'm2', 2);
+  textCentre(w.fightKills + (w.fightKills === 1 ? ' ENEMY' : ' ENEMIES') + ' DEFEATED. +' + w.xpGained + ' XP.', 192, 78, 'w');
   textCentre(up ? '+' + hero.hpPerLevel * w.levelsGained + ' MAX HEALTH. ' + hero.pointsToSpend + ' SKILL POINTS' + (hero.perksToPick ? ' AND A PERK.' : ' TO SPEND.')
                 : hero.xp + ' OF ' + xpForLevel(hero.level + 1) + ' XP TO LEVEL ' + (hero.level + 1) + '. HEALTH ' + hero.hp + '/' + hero.maxHp + '.', 192, 87, 'c4');
   if (up){ if (uiButton(90, 102, 100, 'SPEND POINTS', { hot:true })){ w.result = null; openLevelUp(); } }

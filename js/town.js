@@ -12,6 +12,7 @@ const VALUES = {
   clothes:10, leathers:60, plate:150, coat:180,
   hat:8, hood:8, goggles:25, potHelm:30,
   rounds:2, cells:25, bandage:10, toolRoll:30, lockpicks:30,
+  sabre:110, carbine:170,
   jerkin:75, salve:22, tonic:35, scrap:6, rags:3, ashbloom:8, hide:7, glass:20
 };
 for (const table of [WEAPONS, ARMOURS, HEADS, STACKS]) for (const id in table) table[id].value = VALUES[id] || 0;
@@ -166,6 +167,57 @@ const PEOPLE = {
           { label:'WALK WITH ME, THEN.', show:() => !!questState('hounds') && questState('hounds').done, off:recruitBlocker, leave:true, run(w){ recruit(w, Talk.npc); } },
           { label:'HOW DO YOU FIGHT?', to:'fight' }, { label:'GOODBYE.', leave:true }] },
       fight:{ text:'FROM AS FAR AWAY AS THE RIFLE ALLOWS. KEEP THEM OFF ME AND I WILL KEEP THEM OFF YOU.' }
+    } },
+  /* ----- Cinderford ----- */
+  vessa:{ name:'HARROW VESSA', role:'GUNSMITH', look:{ armour:'leathers', head:'goggles', weapon:'none', skin:2, hair:0 },
+    stock:() => [makeWeapon('rifle'), makeWeapon('arcPistol'), makeWeapon('club'), makeArmour('coat'), makeArmour('plate'), makeHead('hat'),
+                 makeStack('rounds', 60), makeStack('cells', 5), makeStack('scrap', 8), makeStack('bandage', 4)],
+    lines:{
+      start:{ text:'IF IT THROWS LEAD OR LIGHTNING, I MADE IT, FIXED IT OR CONDEMNED IT. WHAT DO YOU NEED?',
+        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'WHAT IS CINDERFORD?', to:'town' }, { label:'GOODBYE.', leave:true }] },
+      town:{ text:'A FORGE WITH A TOWN STUCK TO IT. THE RIVER LEFT, THE COAL DID NOT. EVERYTHING WITH AN EDGE BETWEEN HERE AND LASTLIGHT STARTED ON OUR ANVILS.' }
+    } },
+  halda:{ name:'REEVE HALDA', role:'REEVE OF CINDERFORD', look:{ armour:'coat', head:'none', weapon:'revolver', skin:1, hair:3 },
+    lines:{
+      start:{ text:'I KEEP THIS TOWN FED, ARMED AND ARGUING. IF YOU CAN HOLD A WEAPON AND FOLLOW A ROAD, I HAVE USES FOR YOU.',
+        options:[
+          ...questOptions('reavers', { ask:'WHAT NEEDS DOING?', offer:'reavers', report:'ABOUT THE REAVERS.',
+            waiting:'THEY ARE STILL OUT THERE. FOUR OF THEM, I SAID. COME BACK WHEN THE ROAD IS QUIET.',
+            thanks:'THE EAST ROAD IS OPEN AGAIN. CINDERFORD REMEMBERS ITS FRIENDS, AND PAYS THEM.' }),
+          ...questOptions('archive', { ask:'ANYTHING STRANGER THAN REAVERS?', offer:'archive', report:'ABOUT THE ARCHIVE.',
+            waiting:'NO CORE, NO COIN. THE STRONGBOX IS AT THE BACK, BEHIND THE THINGS THAT STILL WALK.',
+            thanks:'IT IS WARM. AFTER ALL THIS TIME. TAKE THIS, IT WAS MINE WHEN I RODE THE ROADS MYSELF.' }),
+          { label:'GOODBYE.', leave:true }] },
+      reavers:{ text:'REAVERS HAVE A CAMP NORTH OF THE EAST ROAD, HALFWAY TO LASTLIGHT. THEY BLEED EVERY WAGON WE SEND. KILL FOUR AND THE REST WILL SCATTER. NINETY COIN.',
+        options:[acceptOption('reavers', 'I WILL BREAK THEM.', 'ONE OF THEM CARRIES A GUN. DO NOT STAND IN THE OPEN.'), { label:'NOT NOW.', to:'start' }] },
+      archive:{ text:'THERE IS AN OLD-WORLD VAULT SOUTH OF LASTLIGHT WE CALL THE QUIET ARCHIVE. ITS STRONGBOX HOLDS A MEMORY CORE. I WANT TO KNOW WHAT THE OLD WORLD THOUGHT WAS WORTH LOCKING UP. A HUNDRED AND TWENTY COIN.',
+        options:[acceptOption('archive', 'I WILL BRING IT.', 'TAKE LOCKPICKS AND SOMEONE WHO CAN USE THEM. FEN SELLS THE PICKS. THE SKILL IS YOUR PROBLEM.'), { label:'NOT NOW.', to:'start' }] }
+    } },
+  nim:{ name:'NIM OF THE ANVIL', role:'INNKEEPER', look:{ armour:'clothes', head:'none', weapon:'none', skin:0, hair:1 },
+    lines:{
+      start:{ text:'THE ANVIL HAS BEDS, BROTH AND A BONE-SETTER, WHICH IS ME. WHAT WILL IT BE?',
+        options:[
+          { label:'A BED FOR THE NIGHT.', cost:() => INN_COST,
+            run(w){ sleepAtInn(w); return 'MORNING, MORE OR LESS. THE HAMMERS START EARLY HERE.'; } },
+          { label:'TEND MY WOUNDS.', cost:healCost, off:ch => ch.hp >= ch.maxHp ? 'NOT HURT' : null,
+            run(w){ const ch = w.hero; payCoin(ch, -healCost(ch)); ch.hp = ch.maxHp; return 'THERE. TRY TO KEEP THE REST OF IT INSIDE YOU.'; } },
+          { label:'GOODBYE.', leave:true }] }
+    } },
+  fen:{ name:'FEN', role:'LOCKSMITH', look:{ armour:'clothes', head:'hood', weapon:'none', skin:2, hair:4 },
+    stock:() => [makeStack('lockpicks', 3), makeStack('toolRoll', 1), makeStack('scrap', 4), makeWeapon('knife'), makeWeapon('throwKnife', 0, 5)],
+    lines:{
+      start:{ text:'EVERY LOCK IS A QUESTION SOMEBODY THOUGHT WAS CLEVER. I SELL THE ANSWERS.',
+        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'HOW DO LOCKS WORK OUT HERE?', to:'locks' }, { label:'GOODBYE.', leave:true }] },
+      locks:{ text:'YOU NEED PICKS, AND YOU NEED THE HANDS FOR IT. A CAVE LOCKER WANTS LOCKS + TRAPS 30 OR SO. A VAULT STRONGBOX WANTS 60. THE PICKS DO NOT WEAR OUT. YOUR PATIENCE MIGHT.' }
+    } },
+  /* ----- Thistle's Hollow ----- */
+  thistle:{ name:'NAN THISTLE', role:'HERMIT', look:{ armour:'coat', head:'hood', weapon:'none', skin:1, hair:3 },
+    stock:() => [makeStack('salve', 3), makeStack('tonic', 2), makeStack('ashbloom', 5), makeStack('rags', 4), makeStack('bandage', 3)],
+    lines:{
+      start:{ text:'SIT IF YOU ARE SITTING. THE FIRE DOES NOT MIND WHO IT WARMS. I HAVE SALVES, AND I HAVE STORIES, AND ONLY ONE OF THEM COSTS COIN.',
+        options:[{ label:'SHOW ME YOUR SALVES.', shop:true }, { label:'TELL ME A STORY.', to:'story' }, { label:'GOODBYE.', leave:true }] },
+      story:{ text:'FAR EAST OF HERE, NORTH OF WHERE THE REAVERS CAMP, STANDS A BLACK STONE THAT LISTENS. PUT YOUR EAR TO IT AND YOU COME AWAY KNOWING MORE THAN YOU DID, AND A LITTLE SICKER. I HAVE MARKED WHERE. I WAS YOUNG ONCE, AND CURIOUS.',
+        enter(){ Game.known.stone = true; } }
     } },
   pip:{ name:'PIP', role:'LAMPLIGHTER', look:{ armour:'clothes', head:'goggles', weapon:'none', skin:0, hair:2 },
     lines:{

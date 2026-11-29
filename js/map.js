@@ -156,7 +156,7 @@ lastlight:{ id:'lastlight', name:'LASTLIGHT', town:true,
 ".............."],
   people:{ G:'osk', T:'tilda', B:'ashlock', I:'jory', P:'pip', K:'kestrel', M:'marrow' }}
 };
-const GROUND_TYPES = { '.':'dirt', '=':'road', 'f':'floor' };
+const GROUND_TYPES = { '.':'dirt', '=':'road', 'f':'floor', 'c':'cave', 'v':'metal' };
 /* solid: cannot be walked through. sight: blocks line of sight.
    cover: waist-high, gives -20 to shots at someone standing behind it. */
 const OBJECT_TYPES = {
@@ -170,6 +170,11 @@ const OBJECT_TYPES = {
   'L':{ solid:true, cover:true,  draw:drawLocker, shadow:true },
   'p':{ draw:drawBundle },
   'm':{ solid:true, cover:true,  draw:drawStall, shadow:true },
+  't':{ solid:true, sight:true,  draw:drawTent },
+  'f':{ solid:true, draw:drawFire, glow:true },
+  'S':{ solid:true, sight:true,  draw:drawPillar },
+  'd':{ solid:true, cover:true,  draw:drawConsole, shadow:true },
+  'q':{ solid:true, cover:true,  draw:drawCoffin },
   'l':{ solid:true, draw:drawLamp, glow:true },
   'X':{ exit:true, draw:drawExit }
 };

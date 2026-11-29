@@ -5,7 +5,8 @@
    Top: who they are. Middle: joining, leaving, following. Bottom: their turn in a fight. */
 
 /* Fighting numbers work like an enemy's: one attack with a fixed skill.
-   They gain hpPerLevel health and 2 skill for each of YOUR levels after the first. (guess)
+   For each of YOUR levels after the first they gain hpPerLevel health, 2 skill
+   and 1 Evasion, and +1 damage every second level. (guess)
    home: where they stand in Lastlight when not travelling with you. */
 const COMPANIONS = {
   kestrel:{ name:'KESTREL DUNN', role:'SELLSWORD', hp:42, hpPerLevel:4, ap:8, evasion:10, armour:{ physical:4, burn:1 }, ward:0,
@@ -41,6 +42,8 @@ function scaleAlly(a, heroLevel){
   const max = a.def.hp + a.def.hpPerLevel * (heroLevel - 1);
   a.hp += max - a.maxHp; a.maxHp = max;
   a.skill = a.def.attack.skill + 2 * (heroLevel - 1);
+  a.evasion = a.def.evasion + (heroLevel - 1);
+  a.damageBonus = Math.floor((heroLevel - 1) / 2);
 }
 /* The townsperson becomes a companion and steps out of the town's list of people. */
 function recruit(w, npc){
@@ -124,7 +127,7 @@ async function allyTurn(w, a){
       if (a.ap < atk.ap) break;
       a.ap -= atk.ap;
       const chance = hitChance({ skill:a.skill, acc:atk.acc, evasion:evasionOf(target), dist:tileDist(a, target), range:atk.range, cover: ranged && hasCover(w, a, target) }) || 5;
-      const r = resolveAttack({ chance, dmg:atk.dmg, type:atk.type, bonus:0, critChance:atk.crit }, target);
+      const r = resolveAttack({ chance, dmg:atk.dmg, type:atk.type, bonus:a.damageBonus, critChance:atk.crit }, target);
       face(a, target);
       await animateBlow(w, a, target, !ranged, 'w');
       reportBlow(w, a, target, r, 'THE ' + atk.name);
@@ -141,7 +144,7 @@ async function allyTurn(w, a){
 
 /* ---------- talking to a companion ---------- */
 const COMPANION_LINES = {
-  start:{ text:() => Talk.npc.def.banter + ' (HEALTH ' + Talk.npc.hp + '/' + Talk.npc.maxHp + ')',
+  start:{ text:() => Talk.npc.def.banter + ' (HEALTH ' + Talk.npc.hp + '/' + Talk.npc.maxHp + ', ' + Talk.npc.def.attack.name + ' SKILL ' + Talk.npc.skill + ')',
     options:[
       { label:'LET ME PATCH YOU UP. (USES A BANDAGE)', off:ch => Talk.npc.hp >= Talk.npc.maxHp ? 'NOT HURT' : !stackCount(ch, 'bandage') ? 'NO BANDAGES' : null,
         run(w){ const a = Talk.npc, ch = w.hero, heal = STACKS.bandage.use.heal;

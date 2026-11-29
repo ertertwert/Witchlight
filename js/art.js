@@ -16,7 +16,12 @@ const TEX = {
     if (n<.06) return 'c1'; return (a^b)?(n>.9?'c4':'c3'):'c2'; },
   cap:(u,w,X,Y)=>{ const n=hash(X>>1,Y,7); return n<.12?'c3':n>.93?'w':'c4'; },
   stone:(u,w,X,Y)=>hash(X,Y,8)<.3?'c2':'c3',
-  glowcap:()=>'m3'
+  glowcap:()=>'m3',
+  cave:(u,w,X,Y,edge)=>{ const n=hash(X>>1,Y,40), m=hash(X,Y,41);
+    if (edge&&(X&1)) return 'a1'; if (m<.012) return 'm1'; if (n<.14) return 'a1'; if (n>.93) return 'c1'; return 'a2'; },
+  metal:(u,w,X,Y)=>{ const n=hash(X>>1,Y,42);
+    if (Math.abs(u)>.46||Math.abs(w)>.46) return 'a1'; if (Math.abs(u)<.03) return 'c1';
+    if (n<.05) return 'r2'; if (n>.95) return 'c3'; return 'c2'; }
 };
 const brick=(lit,dk,mo)=>(ax,v,X,Y)=>{ const row=v/6|0, n=hash(X>>1,Y>>1,9);
   if (v===0) return lit; if (v%6===5) return mo; if ((ax+row*4)%8===0) return mo;
@@ -221,9 +226,9 @@ function liftLeg(x, w, y0, y1){
 /* look: {armour, head, weapon, skin, hair}. frame: 0 standing, 1 and 2 are the
    two halves of a step. Each look and frame is baked once. */
 function heroSprite(look, frame = 0){
-  const key = 'hero|' + [look.armour, look.head, look.weapon, look.skin, look.hair, frame].join(',');
+  const key = 'hero|' + [look.armour, look.head, look.weapon, look.skin, look.hair, frame, look.tone || ''].join(',');
   return bake(key, 22, 30, 11, 27, 0, 0, () => {
-    const skin = SKIN_TONES[look.skin], hair = HAIR_COLOURS[look.hair];
+    const skin = look.tone || SKIN_TONES[look.skin], hair = HAIR_COLOURS[look.hair];       // tone: for wights and machines
     sprite(HERO_BODY, {k:'k',H:hair[0],h:hair[1],s:skin[0],S:skin[1],e:'k',T:'c3',t:'c2',b:'b1',L:'l2',l:'l1',B:'u3'}, -11, -27);
     for (const layer of [HERO_ARMOUR[look.armour], HERO_HEAD[look.head], HERO_WEAPON[look.weapon]])
       if (layer) sprite(layer.rows, layer.map, -11, -27 + layer.y);
@@ -251,8 +256,9 @@ const HOUND = [
 "....kaAk.......kaAk.....",
 "....kaak.......kaak.....",
 "....kkkk.......kkkk....."];
-const houndSprite = (frame = 0) => bake('hound' + frame, 26, 16, 12, 13, 0, 0, () => {
-  sprite(HOUND, {k:'k',A:'c2',a:'c1',E:'h3',h:'h2',w:'w'}, -12, -13);
+/* tint: the blight hound, the same beast soaked in witchlight. */
+const houndSprite = (frame = 0, tint = false) => bake('hound' + frame + (tint ? 'b' : ''), 26, 16, 12, 13, 0, 0, () => {
+  sprite(HOUND, tint ? {k:'k',A:'m1',a:'u3',E:'m3',h:'m2',w:'m3'} : {k:'k',A:'c2',a:'c1',E:'h3',h:'h2',w:'w'}, -12, -13);
   if (frame === 1) liftLeg(4, 5, 10, 13);
   if (frame === 2) liftLeg(14, 6, 10, 13);
 });
@@ -269,6 +275,33 @@ const wood = (lit, dark) => (ax, v) => v === 0 ? 'b2' : v === 4 ? 'l1' : (ax % 5
 function drawCrate(cx, cy){
   block(cx, cy, 7, 9, (u, w, X, Y, edge) => edge ? 'l2' : 'l3', wood('l3','l2'), wood('l2','l1'));
   px(cx - 4, cy - 2, 'b3'); px(cx + 3, cy - 2, 'b2');
+}
+/* Props for camps, caves, vaults and crypts. */
+function drawTent(cx, cy){
+  for (let x = -12; x < 12; x++){
+    const ax = x < 0 ? -x - 1 : x, h = 14 - ax, base = cy + 5 - (ax >> 1);
+    for (let v = 0; v < h; v++) px(cx + x, base - v, v === h - 1 ? 'l1' : (x < 0 ? ((ax + v) % 5 === 0 ? 'r1' : 'r2') : ((ax + v) % 5 === 0 ? 'r2' : 'r3')));
+  }
+  rect(cx - 1, cy - 4, 3, 9, 'k'); rect(cx, cy - 9, 1, 3, 'l1');
+}
+function drawFire(cx, cy){
+  rect(cx - 5, cy, 10, 2, 'l1'); rect(cx - 4, cy - 1, 8, 1, 'l2'); px(cx - 5, cy + 1, 'c2'); px(cx + 4, cy + 1, 'c2');
+  rect(cx - 2, cy - 5, 4, 4, 'h2'); rect(cx - 1, cy - 7, 2, 5, 'h3'); px(cx, cy - 8, 'b3'); px(cx - 3, cy - 3, 'h2'); px(cx + 2, cy - 4, 'h3'); px(cx, cy - 4, 'b3'); px(cx - 1, cy - 2, 'w');
+}
+function drawPillar(cx, cy){
+  block(cx, cy, 8, 5, TEX.cave, plain('a2','a1'), plain('a1','k'));
+  block(cx, cy - 5, 5, 20, TEX.cave, plain('a2','a1'), plain('a1','k'));
+  block(cx, cy - 25, 3, 6, () => 'a3', plain('a2','a1'), plain('a1','k'));
+}
+function drawConsole(cx, cy){
+  block(cx, cy, 7, 12, () => 'c3', (ax, v) => v === 0 ? 'c4' : v < 6 && ax > 1 && ax < 6 ? (hash(ax, v, 61) < .3 ? 'm2' : 'u1') : 'c2',
+                                   (ax, v) => v === 0 ? 'c3' : hash(ax, v, 62) < .12 ? 'r2' : 'c1');
+  px(cx - 3, cy - 15, 'h3'); px(cx + 2, cy - 15, 'm2');
+}
+function drawCoffin(cx, cy){
+  block(cx, cy, 11, 6, TEX.cap, plain('c3','c2'), plain('c2','c1'));
+  block(cx, cy - 6, 9, 2, TEX.cap, plain('c4','c3'), plain('c3','c2'));
+  rect(cx - 1, cy - 12, 2, 5, 'c2'); rect(cx - 3, cy - 11, 6, 1, 'c2');
 }
 /* A trader's table under a striped awning, and a witchlamp on a post. */
 function drawStall(cx, cy){

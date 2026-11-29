@@ -140,6 +140,7 @@ function grantXp(ch, amount){
     ch.pointsToSpend += ch.skillPoints;
     if (ch.level % 3 === 0) ch.perksToPick++;            // a perk at levels 3, 6, 9 ...
   }
+  if (gained) for (const a of livingParty()) scaleAlly(a, ch.level);       // party.js: companions grow with you
   return gained;
 }
 /* Raising a skill gets dearer the better you already are, so early levels come

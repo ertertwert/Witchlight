@@ -1,28 +1,40 @@
 /* worldmap.js
    The overland map between places. The hero is a marker on a grid of 12 x 12
    cells. Each step takes game time by terrain, may add Blight, and may turn up
-   a random encounter. Places on the map open the isometric areas in map.js.
+   a random encounter. Places on the map open the isometric areas in map.js
+   and places.js. The map is bigger than the screen, so the view follows you.
    Top half: the map and travel rules. Bottom half: the screen. */
 
 const WORLD_NAME = 'THE BURNED REACH';
-const CELL = 12, WORLD_W = 32, WORLD_H = 14;
+const CELL = 12, WORLD_W = 56, WORLD_H = 24;
+const VIEW_W = 32, VIEW_H = 14;          // cells of the world visible at once
 /* . wastes   = old road   t dead woods   ~ blighted ground   ^ hills   w tar mere
-   R, B, T are the places listed in LOCATIONS. */
+   Places are not drawn in this grid: they are listed in LOCATIONS below. */
 const WORLD_ROWS = [
-"^^^^..........tt......~~~~......",
-"^^^.....tt.....t.....~~~~~~..^^.",
-"^^....R========......~~~B~~..^^^",
-"^.....=..tt...=.......~~~~....^^",
-"......=.......=.....t..~~......^",
-"..tt..=.......====......t.......",
-"..ttt.=..^^......=..............",
-"......=.^^^^.....=....ww........",
-"......=..^^......=...wwww...tt..",
-"...====..........=====www....t..",
-"...=....tt...........=..........",
-"...=...ttt......^^...=====T.....",
-"...=....t......^^^^.............",
-"................^^.............."];
+"^^^^..........tt......~~~~..................^...........",
+"^^^.....tt.....t.....~~~~~~..^^..........^^^^^^^........",
+"^^....R========......~~~B~~..^^^............^.....~.....",
+"^.....=..tt...=.......~~~~....^^......t.........~~~~~...",
+"......=.......=.....t..~~......^.....tttt.......~~~~~...",
+"..tt..=.......====......t.....^.....tttttt....~~~~~~~~~.",
+"..ttt.=..^^......=............^.....tttt........~~~~~~..",
+"......=.^^^^.....=....ww......^.......t.........~~~~....",
+"......=..^^......=...wwww...tt....................~.....",
+"...====..........=====www....t........=.................",
+"...=....tt...........=................=.................",
+"...=...ttt......^^...=====T==================.....t.....",
+"...=....t......^^^^.......=.................=..tttttt...",
+"...=............^^........=........^........=.....t.....",
+"...=......................=.......^^^.......=...........",
+"...=......................=.......^^^.......=...........",
+".....t.....^^^^^^^^.......=.......^^^.......=====.......",
+"...ttttt..^^^^^^^^.^...t..=........^^...................",
+"..tttttt...^^^^.^...tttttt=........^.....w..........^...",
+"..ttttttt...........tttttt=t............www........^^^..",
+"..ttttttt....~......tttttt========.....wwwwww.....^^^^..",
+"...ttttt....~~~........t...............wwwww.......^^^..",
+".........................................w..........^...",
+"........................................................"];
 /* minutes: time to cross one cell. danger: % chance of an encounter per cell.
    blight: Blight gained per cell unless your Blight Resistance turns it. All (guess). */
 const TERRAIN = {
@@ -37,17 +49,26 @@ const LOCATIONS = [
   { id:'ruin',   x:6,  y:2,  name:'THE HOLLOW RUIN',  icon:'ruin',   area:'ruin' },
   { id:'barrow', x:24, y:2,  name:'THE GLASS BARROW', icon:'barrow', area:'barrow' },
   { id:'town',   x:26, y:11, name:'LASTLIGHT',        icon:'town',   area:'lastlight' },
-  { id:'caravan', x:3, y:12, name:'THE BROKEN CARAVAN', icon:'wreck', area:'caravan', hidden:true }     // hidden: not on the map until a quest marks it
+  { id:'caravan', x:3, y:12, name:'THE BROKEN CARAVAN', icon:'wreck', area:'caravan', hidden:true },    // hidden: not on the map until someone marks it
+  { id:'hermit',     x:9,  y:11, name:"THISTLE'S HOLLOW",  icon:'hut',    area:'hermit' },
+  { id:'reavers',    x:38, y:8,  name:'THE REAVER CAMP',   icon:'camp',   area:'reavers' },
+  { id:'cinderford', x:49, y:16, name:'CINDERFORD',        icon:'town',   area:'cinderford' },
+  { id:'cave',       x:15, y:18, name:'THE WEEPING CAVE',  icon:'cave',   area:'cave' },
+  { id:'archive',    x:34, y:20, name:'THE QUIET ARCHIVE', icon:'vault',  area:'archive' },
+  { id:'crypt',      x:50, y:5,  name:'THE ASHEN CRYPT',   icon:'crypt',  area:'crypt' },
+  /* event: nothing to walk around in, just something that happens (see SITE_EVENTS) */
+  { id:'lamps',      x:6,  y:20, name:'THE HANGING LAMPS', icon:'lamps',  event:'lamps' },
+  { id:'stone',      x:40, y:3,  name:'THE LISTENING STONE', icon:'stone', event:'stone', hidden:true }
 ];
 const CAMP_HOURS = 8, CAMP_DANGER = 20, CAMP_BLIGHT = 1;        // (guess)
 
 /* Everything that lasts between areas: the hero, the clock, where you are on
    the world map, and the state of each place you have visited. */
-const Game = { hero:null, clock:0, pos:{ x:0, y:0 }, areas:{}, known:{}, shops:{}, quests:{}, learned:{}, party:[], encounters:0 };
-const WorldMap = { busy:false, event:null, x:0, y:0, step:0, hover:null };
+const Game = { hero:null, clock:0, pos:{ x:0, y:0 }, areas:{}, known:{}, shops:{}, quests:{}, learned:{}, party:[], flags:{}, kills:{}, encounters:0 };
+const WorldMap = { busy:false, event:null, x:0, y:0, step:0, hover:null, look:{ x:0, y:0 } };      // look: how far the arrow keys have slid the view
 
 function startGame(ch){
-  Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, party:[], encounters:0 });
+  Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, party:[], flags:{}, kills:{}, encounters:0 });
   Object.assign(WorldMap, { busy:false, event:null, x:6, y:2, hover:null });
   enterArea('ruin');
 }
@@ -109,7 +130,7 @@ function worldPath(from, to){
 /* Walk the marker along a path, cell by cell, until it arrives or something happens. */
 async function travel(path){
   if (WorldMap.busy || WorldMap.event) return;
-  WorldMap.busy = true;
+  WorldMap.busy = true; WorldMap.look = { x:0, y:0 };
   const ch = Game.hero;
   for (const cell of path){
     const fx = Game.pos.x, fy = Game.pos.y, terrain = terrainAt(cell.x, cell.y);
@@ -127,7 +148,11 @@ async function travel(path){
 }
 
 /* ---------- encounters ---------- */
-const plural = n => n + (n === 1 ? ' ASH HOUND' : ' ASH HOUNDS');
+/* Who you might meet: hounds anywhere, reavers once you are level 3. foes is a string of enemy letters. */
+function pickFoes(ch){
+  if (ch.level >= 3 && d100() <= 30) return { foes: ch.level >= 5 ? 'vgv' : 'vg', name:'REAVERS', sound:'YOU WAKE TO BOOTS ON GRAVEL. ' };
+  return { foes:'h'.repeat(roll(1, 2) + (ch.level >= 3 ? 1 : 0)), name:'ASH HOUNDS', sound:'YOU WAKE TO GROWLING. ' };
+}
 function randomEncounter(asleep){
   const ch = Game.hero;
   if (d100() <= encounterFortune(ch)){
@@ -144,12 +169,12 @@ function randomEncounter(asleep){
     } else showEvent('A QUIET NIGHT', 'SOMETHING CIRCLES YOUR CAMP IN THE DARK, THEN THINKS BETTER OF IT.', [{ label:'OK' }]);
     return;
   }
-  const n = roll(1, 2) + (ch.level >= 3 ? 1 : 0);
+  const { foes, name, sound } = pickFoes(ch), n = foes.length;
   if (!asleep && d100() <= spotChance(ch))
-    showEvent('ASH HOUNDS AHEAD', 'YOU SPOT ' + plural(n) + ' BEFORE THEY CATCH YOUR SCENT. YOU COULD FIGHT, OR SLIP AWAY UNSEEN.', [
-      { label:'FIGHT', run:() => enterEncounter(n, false) }, { label:'SLIP AWAY' }]);
-  else showEvent('AMBUSH!', (asleep ? 'YOU WAKE TO GROWLING. ' : '') + plural(n) + (n === 1 ? ' COMES' : ' COME') + ' OUT OF THE DUST BEFORE YOU CAN REACT.', [
-      { label:'FIGHT', run:() => enterEncounter(n, true) }]);
+    showEvent(name + ' AHEAD', 'YOU SPOT ' + n + ' ' + name + ' BEFORE THEY NOTICE YOU. YOU COULD FIGHT, OR SLIP AWAY UNSEEN.', [
+      { label:'FIGHT', run:() => enterEncounter(foes, false) }, { label:'SLIP AWAY' }]);
+  else showEvent('AMBUSH!', (asleep ? sound : '') + n + ' ' + name + ' COME OUT OF THE DUST BEFORE YOU CAN REACT.', [
+      { label:'FIGHT', run:() => enterEncounter(foes, true) }]);
 }
 function showEvent(title, textLine, buttons){ WorldMap.event = { title, text:textLine, buttons }; }
 function randomLoot(){
@@ -159,14 +184,14 @@ function randomLoot(){
   const a = roll(0, table.length - 1), b = (a + roll(1, table.length - 1)) % table.length;
   return [table[a](), table[b]()];
 }
-/* A throwaway stretch of road for a random fight. Spotted first: the hounds
+/* A throwaway stretch of road for a random fight. Spotted first: the enemies
    start far off. Ambushed: they start close and the fight begins at once. */
-function makeEncounterArea(n, ambush){
+function makeEncounterArea(foes, ambush){
   const grid = Array.from({ length:MAP_N }, () => Array(MAP_N).fill('.'));
   const hero = ambush ? { i:6, j:7 } : { i:2, j:7 };
   const spots = ambush ? [[9,6],[8,9],[6,4]] : [[11,5],[12,9],[10,11]];
   grid[7][0] = 'X'; grid[7][MAP_N - 1] = 'X'; grid[hero.j][hero.i] = 'H';
-  for (let k = 0; k < n; k++) grid[spots[k][1]][spots[k][0]] = 'h';
+  for (let k = 0; k < foes.length; k++) grid[spots[k][1]][spots[k][0]] = foes[k];
   const freeSpot = () => { for (let tries = 0; tries < 50; tries++){
     const i = roll(0, MAP_N - 1), j = roll(0, MAP_N - 1);
     if (j !== 7 && grid[j][i] === '.' && Math.max(Math.abs(i - hero.i), Math.abs(j - hero.j)) > 1) return [i, j]; } return null; };
@@ -176,10 +201,10 @@ function makeEncounterArea(n, ambush){
     ground: Array.from({ length:MAP_N }, (_, j) => (j === 7 ? '=' : '.').repeat(MAP_N)),
     objects: grid.map(row => row.join('')),
     loot:{ c:{ name:'ABANDONED CRATE', items:randomLoot } },
-    intro: ambush ? 'THEY ARE ON YOU.' : 'THE HOUNDS HAVE NOT SEEN YOU YET. THE ROAD LEADS OUT BEHIND YOU.' };
+    intro: ambush ? 'THEY ARE ON YOU.' : 'THEY HAVE NOT SEEN YOU YET. THE ROAD LEADS OUT BEHIND YOU.' };
 }
-function enterEncounter(n, ambush){
-  world = newWorld(Game.hero, makeEncounterArea(n, ambush), Game.clock);
+function enterEncounter(foes, ambush){
+  world = newWorld(Game.hero, makeEncounterArea(foes, ambush), Game.clock);
   App.screen = 'play';
   if (ambush){ world.busy = true; startCombat(world, true).then(() => { world.busy = false; }); }
 }
@@ -201,17 +226,56 @@ function enterHere(){
   const here = locationAt(Game.pos.x, Game.pos.y);
   if (!here || WorldMap.busy || WorldMap.event) return;
   Game.known[here.id] = true;
-  enterArea(here.area);
+  if (here.event) SITE_EVENTS[here.event](Game.hero); else enterArea(here.area);
 }
+
+/* ---------- strange places ---------- */
+/* Places with nothing to walk around in: something simply happens. All numbers (guess). */
+const SITE_EVENTS = {
+  /* Luck decides: your Encounter Fortune is the chance the lamps answer. Once a day. */
+  lamps(ch){
+    const today = Game.clock / 1440 | 0, used = Game.flags.lampsDay === today;
+    showEvent('THE HANGING LAMPS', used ? 'THE LAMPS HANG DARK AND STILL. WHATEVER LISTENS HERE HAS HEARD ENOUGH FOR ONE DAY.'
+        : 'HUNDREDS OF DEAD WITCHLAMPS HANG FROM THE BARE TREES. TRAVELLERS LEAVE COIN AT THE ROOTS. SOMETIMES, THEY SAY, THE LAMPS GIVE SOMETHING BACK.', [
+      { label:'LEAVE 15 COIN', disabled: used || stackCount(ch, 'coin') < 15, run(){
+          setStack(ch, 'coin', stackCount(ch, 'coin') - 15); Game.flags.lampsDay = today;
+          if (d100() <= encounterFortune(ch)){
+            const found = [...randomLoot(), makeStack('coin', roll(20, 45))]; for (const item of found) takeItem(ch, item);
+            showEvent('THE LAMPS FLARE', 'ONE BY ONE THE LAMPS CATCH LIGHT. SOMETHING DROPS FROM THE BRANCHES AT YOUR FEET: ' + found.map(itemName).join(', ') + '.', [{ label:'TAKE IT' }]);
+          } else { refreshCharacter(ch); showEvent('NOTHING STIRS', 'THE LAMPS SWAY A LITTLE IN NO WIND. THAT IS ALL.', [{ label:'OK' }]); }
+        } },
+      { label:'WALK ON' }]);
+  },
+  /* A one-time gift of experience. It leaves Blight unless your Whispering is 50 or more. */
+  stone(ch){
+    if (Game.flags.stone){ showEvent('THE LISTENING STONE', 'THE STONE IS ONLY A STONE NOW. WHATEVER IT HAD TO SAY, IT SAID TO YOU.', [{ label:'OK' }]); return; }
+    showEvent('THE LISTENING STONE', 'A BLACK SLAB TALLER THAN A HOUSE, HUMMING LIKE A HELD BREATH. PUT AN EAR TO IT, THISTLE SAID, AND IT TELLS YOU WHAT YOU ALREADY KNOW.', [
+      { label:'LISTEN', run(){
+          Game.flags.stone = true;
+          const safe = ch.skills.whisper >= 50, up = grantXp(ch, 150);
+          if (!safe) addBlight(ch, 2);
+          showEvent('IT SPEAKS', 'YEARS OF OTHER PEOPLE\'S ROADS POUR THROUGH YOU IN A HEARTBEAT. +150 XP.' + (up ? ' YOU REACH LEVEL ' + ch.level + '!' : '')
+            + (safe ? ' YOUR WHISPERING KEEPS THE REST OF IT OUT.' : ' SOMETHING ELSE COMES WITH IT: +2 BLIGHT.'), [{ label:'OK' }]);
+        } },
+      { label:'TOUCH NOTHING' }]);
+  }
+};
 
 /* ---------- pictures ---------- */
 const WORLD_ICONS = {
   ruin:  ["............","..kkk.......",".kCCkk..kk..",".kCcCk.kCCk.",".kCcCkkkCck.",".kCccCCCCck.",".kcccccccck.","..kkkkkkkk..","............","............","............","............"],
   town:  ["............",".....kk.....","....kRRk.kk.","...kRRRRkRRk","..kRRRRRRRRk","..kWWkWWkWWk","..kWyWWkWyWk","..kWWWWkWWWk","kkkkkkkkkkkk","kPkPkPkPkPkP","kkkkkkkkkkkk","............"],
   wreck: ["............","............","...kkkkk....","..kWWWWWk...","..kWyWWWk.k.","..kWWWWkkkPk",".kkkkkkPPPk.",".kPkkPkkkk..","..kk.kk.....","............","............","............"],
+  hut:   ["............","............",".....kk.....","....kRRk....","...kRRRRk...","..kRRRRRRk..","..kkWWWWkk..","...kWkkWk...","...kWkkWk...","...kkkkkk...","............","............"],
+  camp:  ["............","............","...k....k...","..kRk..kRk..",".kRRRkkRRRk.",".kRkRkkRkRk.",".kkkkkkkkkk.","....kyk.....","...kyyyk....","....kkk.....","............","............"],
+  cave:  ["............","....kkkk....","..kkCCCCkk..",".kCCCccCCCk.",".kCCkkkkCCk.","kCCkkkkkkCCk","kCckkkkkkcCk","kCckkkkkkcCk","kkkkkkkkkkkk","............","............","............"],
+  vault: ["............","..kkkkkkkk..",".kCCCCCCCCk.",".kCkkkkkkCk.",".kCkcccckCk.",".kCkcMMckCk.",".kCkcMMckCk.",".kCkcccckCk.",".kCkkkkkkCk.",".kkkkkkkkkk.","............","............"],
+  crypt: ["............",".....kk.....","....kCCk....","..kkkCCkkk..","..kCCCCCCk..","..kkkCCkkk..","....kCCk....","....kCCk....","...kkCCkk...","...kccccck..","...kkkkkkk..","............"],
+  lamps: ["............","..M.....M...","..k..M..k...","..k..k..k.M.",".kkkkkkkkkk.","....kPk..k..","....kPk.....","....kPk.....","....kPk.....","...kkPkk....","............","............"],
+  stone: ["............",".....kk.....","....kuuk....","....kuuk....","....kuMk....","....kuuk....","....kMuk....","....kuuk....","....kuuk....","...kkuukk...","..kkkkkkkk..","............"],
   barrow:["............",".....M......","....kmk.....","....kCk.....","....kmk.....","....kCk..k..",".k..kmk.kck.","kck.kCk.kck.","kck.kCk.kkk.",".m.mkkkm.m..","..m.m.m.m...","............"]
 };
-const WORLD_ICON_MAP = { k:'k', C:'c4', c:'c2', R:'r3', W:'l3', y:'b3', P:'l2', M:'m3', m:'m2' };
+const WORLD_ICON_MAP = { u:'u1', k:'k', C:'c4', c:'c2', R:'r3', W:'l3', y:'b3', P:'l2', M:'m3', m:'m2' };
 const MARKER = ["..kkk..",".kHHHk.",".kssSk.","..kkk..",".kPPPk.","kPPPPPk","kPPpPPk",".kPpPk.",".kLkLk.",".kk.kk."];
 function drawWorldCell(x, y){
   const ch = worldChar(x, y), cx = x * CELL, cy = y * CELL;
@@ -243,40 +307,50 @@ Screens.worldmap = function(){
   const ch = Game.hero, here = locationAt(Game.pos.x, Game.pos.y), idle = !WorldMap.busy && !WorldMap.event;
   usePalette(paletteFor(Game.clock));
   if (!WorldMap.busy){ WorldMap.x = Game.pos.x; WorldMap.y = Game.pos.y; }
+  /* The view follows the marker, and the arrow keys slide it to look around. */
+  if (idle && !App.overlay) for (const key of Input.keys){
+    if (key === 'ArrowLeft') WorldMap.look.x -= 3; if (key === 'ArrowRight') WorldMap.look.x += 3;
+    if (key === 'ArrowUp') WorldMap.look.y -= 2;   if (key === 'ArrowDown') WorldMap.look.y += 2;
+  }
+  const camX = Math.round(clamp((WorldMap.x + .5 - VIEW_W / 2 + WorldMap.look.x) * CELL, 0, (WORLD_W - VIEW_W) * CELL));
+  const camY = Math.round(clamp((WorldMap.y + .5 - VIEW_H / 2 + WorldMap.look.y) * CELL, 0, (WORLD_H - VIEW_H) * CELL));
+  WorldMap.look.x = clamp(WorldMap.look.x, -(WorldMap.x + .5 - VIEW_W / 2) - 1, WORLD_W - VIEW_W - (WorldMap.x + .5 - VIEW_W / 2) + 1);
+  WorldMap.look.y = clamp(WorldMap.look.y, -(WorldMap.y + .5 - VIEW_H / 2) - 1, WORLD_H - VIEW_H - (WorldMap.y + .5 - VIEW_H / 2) + 1);
+  const sx = x => x * CELL - camX, sy = y => y * CELL - camY;          // world cell to screen pixel
   rect(0, 0, SCREEN_W, SCREEN_H, 'k');
-  stamp(worldSprite(), 0, 0);
+  stamp(worldSprite(), -camX, -camY);
 
-  /* place names, once you have seen them. Hidden places are drawn only once a quest marks them. */
+  /* place names, once you have seen them. Hidden places are drawn only once someone marks them. */
   for (const l of LOCATIONS){
     if (!onMap(l)) continue;
-    if (l.hidden) sprite(WORLD_ICONS[l.icon], WORLD_ICON_MAP, l.x * CELL, l.y * CELL);
-    const name = Game.known[l.id] ? l.name : 'UNKNOWN', x = clamp(l.x * CELL + 6 - (textWidth(name) >> 1), 2, SCREEN_W - textWidth(name) - 2), y = l.y * CELL + 14;
+    if (l.hidden) sprite(WORLD_ICONS[l.icon], WORLD_ICON_MAP, sx(l.x), sy(l.y));
+    const name = Game.known[l.id] ? l.name : 'UNKNOWN', x = sx(l.x) + 6 - (textWidth(name) >> 1), y = sy(l.y) + 14;
     text(name, x + 1, y + 1, 'k'); text(name, x, y, Game.known[l.id] ? 'w' : 'c3');
   }
 
   /* the route to the cell under the pointer */
   let hint = null;
-  const hx = Input.x / CELL | 0, hy = Input.y / CELL | 0;
-  if (idle && !Input.blocked && !pointerIn(296, 0, 88, 18) && Input.x >= 0 && Input.y >= 0 && Input.y < WORLD_H * CELL && !(hx === Game.pos.x && hy === Game.pos.y)){
+  const hx = Math.floor((Input.x + camX) / CELL), hy = Math.floor((Input.y + camY) / CELL);
+  if (idle && !Input.blocked && !pointerIn(296, 0, 88, 18) && Input.x >= 0 && Input.y >= 0 && Input.y < VIEW_H * CELL && !(hx === Game.pos.x && hy === Game.pos.y)){
     const terrain = terrainAt(hx, hy), place = locationAt(hx, hy);
     if (!WorldMap.hover || WorldMap.hover.x !== hx || WorldMap.hover.y !== hy) WorldMap.hover = { x:hx, y:hy, path:worldPath(Game.pos, { x:hx, y:hy }) };
     const path = WorldMap.hover.path, label = place ? (Game.known[place.id] ? place.name : 'AN UNKNOWN PLACE') : terrain.name;
     if (!path) hint = label + ': NO WAY THROUGH';
     else {
-      for (const c of path) rect(c.x * CELL + 5, c.y * CELL + 5, 2, 2, 'm3');
-      rect(hx * CELL, hy * CELL, CELL, 1, 'm2'); rect(hx * CELL, hy * CELL + CELL - 1, CELL, 1, 'm2'); rect(hx * CELL, hy * CELL, 1, CELL, 'm2'); rect(hx * CELL + CELL - 1, hy * CELL, 1, CELL, 'm2');
+      for (const c of path) rect(sx(c.x) + 5, sy(c.y) + 5, 2, 2, 'm3');
+      rect(sx(hx), sy(hy), CELL, 1, 'm2'); rect(sx(hx), sy(hy) + CELL - 1, CELL, 1, 'm2'); rect(sx(hx), sy(hy), 1, CELL, 'm2'); rect(sx(hx) + CELL - 1, sy(hy), 1, CELL, 'm2');
       hint = label + ': ' + hoursText(path[path.length - 1].cost) + ' AWAY';
       Input.cursor = 'pointer';
       if (Input.click) travel(path);
     }
-  } else if (idle && hx === Game.pos.x && hy === Game.pos.y && here && Input.click && !Input.blocked) enterHere();
+  } else if (idle && hx === Game.pos.x && hy === Game.pos.y && here && Input.click && !Input.blocked && Input.y < VIEW_H * CELL) enterHere();
 
   /* the hero's marker */
-  const mx = Math.round(WorldMap.x * CELL) + 2, my = Math.round(WorldMap.y * CELL) + 1 - (WorldMap.step === 1 ? 1 : 0);
+  const mx = Math.round(WorldMap.x * CELL) - camX + 2, my = Math.round(WorldMap.y * CELL) - camY + 1 - (WorldMap.step === 1 ? 1 : 0);
   sprite(MARKER, { k:'k', H:HAIR_COLOURS[ch.hair][0], s:SKIN_TONES[ch.skin][0], S:SKIN_TONES[ch.skin][1], P:'h2', p:'h1', L:'l2' }, mx, my);
 
   /* HUD: the same frame as in an area, with travel actions */
-  rect(0, WORLD_H * CELL, SCREEN_W, HUD_Y - WORLD_H * CELL, 'k');
+  rect(0, VIEW_H * CELL, SCREEN_W, HUD_Y - VIEW_H * CELL, 'k');
   drawHudFrame(world);
   const X = [254, 297, 340], canLevel = ch.pointsToSpend || ch.perksToPick;
   if (uiButton(X[0], 178, 42, 'ENTER', { disabled: !idle || !here, hot: idle && !!here, hint: here ? 'ENTER ' + here.name : 'NOTHING TO ENTER HERE' })) enterHere();
@@ -292,7 +366,7 @@ Screens.worldmap = function(){
   if (uiButton(342, 3, 38, 'CRAFT', { disabled: !idle, hint:'CRAFTING: MAKE THINGS FROM MATERIALS (K)' })) App.overlay = 'craft';
   const banner = 'DAY ' + ((Game.clock / 1440 | 0) + 1) + ' - ' + clockText(Game.clock) + ' - ' + WORLD_NAME;
   frame(4, 4, textWidth(banner) + 10, 11, 'u2'); text(banner, 9, 7, 'b3');
-  hint = Input.hint || hint || (idle ? (here ? 'CLICK THE MAP TO TRAVEL, OR ENTER ' + here.name : 'CLICK THE MAP TO TRAVEL') : null);
+  hint = Input.hint || hint || (idle ? (here ? 'CLICK THE MAP TO TRAVEL, OR ENTER ' + here.name : 'CLICK THE MAP TO TRAVEL. ARROW KEYS LOOK AROUND.') : null);
   if (hint && !WorldMap.event){ frame(4, 17, textWidth(hint) + 10, 11, 'u1'); text(hint, 9, 20, 'w'); }
   drawParty(4, 31);
 

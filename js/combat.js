@@ -23,10 +23,10 @@ function newWorld(ch, area, clock){
       const ch2 = area.objects[j][i], type = OBJECT_TYPES[ch2] || null;
       world.objects[j].push(type);
       if (type) world.statics.push({ i, j, type, code: ch2 });
-      const loot = area.loot && area.loot[ch2];
-      if (loot) world.containers.push({ i, j, code:ch2, name:loot.name, items:loot.items() });
+      const loot = area.loot && (area.loot[ch2 + '@' + i + ',' + j] || area.loot[ch2]);
+      if (loot) world.containers.push({ i, j, code:ch2, name:loot.name, items:loot.items(), lock:loot.lock || 0 });
       if (ch2 === 'H') world.entry = { i, j };
-      if (ch2 === 'h') world.enemies.push(newEnemy(ENEMIES.ashHound, i, j));
+      if (ENEMY_CODES[ch2]) world.enemies.push(newEnemy(ENEMIES[ENEMY_CODES[ch2]], i, j));
       if (area.people && area.people[ch2]){ world.npcs.push(newNpc(area.people[ch2], i, j)); world.homes[area.people[ch2]] = { i, j }; }          // town.js
     }
   }
@@ -125,7 +125,7 @@ async function startCombat(world, everyone){
   const luck = a => a.kind === 'hero' ? a.stats.LCK : a.def.LCK;
   fighters.sort((a, b) => b.init - a.init || luck(b) - luck(a) || (a.kind === 'hero' ? -1 : 1));
   world.order = fighters; world.turnIndex = -1;
-  say(world, 'THE HOUNDS HAVE YOUR SCENT. INITIATIVE: ' + fighters.map(a => (a.kind === 'hero' ? 'YOU' : a.kind === 'ally' ? a.name.split(' ')[0] : 'HOUND') + ' ' + a.init).join(', ') + '.', 'h3');
+  say(world, (pack.every(e => e.def.hound) ? 'THE HOUNDS HAVE YOUR SCENT.' : 'YOU HAVE BEEN SEEN.') + ' INITIATIVE: ' + fighters.map(a => (a.kind === 'hero' ? 'YOU' : a.kind === 'ally' ? a.name.split(' ')[0] : a.name.split(' ').pop()) + ' ' + a.init).join(', ') + '.', 'h3');
   await wait(500);
   await nextTurn(world);
 }
@@ -201,11 +201,11 @@ function hurt(world, target, amount){
   target.alive = false;
   if (target.kind === 'enemy'){
     world.fightXp += target.def.xp; world.fightKills++;
-    if (d100() <= HIDE_CHANCE + world.hero.skills.survival / 2) world.fightHides++;      // skinned after the fight
+    if (target.def.hound && d100() <= HIDE_CHANCE + world.hero.skills.survival / 2) world.fightHides++;      // skinned after the fight
     questEvent('kill', target);                  // quests.js
   }
   if (target.kind === 'ally'){ Game.party.splice(Game.party.indexOf(target), 1); say(world, target.name + ' FALLS AND DOES NOT RISE.', 'h3'); return; }
-  say(world, target.kind === 'hero' ? 'YOU FALL. THE ROAD KEEPS WHAT IT TAKES.' : 'THE ' + target.name + ' CRUMBLES TO CINDERS.', target.kind === 'hero' ? 'h3' : 'b3');
+  say(world, target.kind === 'hero' ? 'YOU FALL. THE ROAD KEEPS WHAT IT TAKES.' : 'THE ' + target.name + ' ' + (target.def.dies || 'CRUMBLES TO CINDERS.'), target.kind === 'hero' ? 'h3' : 'b3');
 }
 /* Write the log line and floating number for one resolved attack. */
 function reportBlow(world, attacker, target, r, verb){
@@ -379,28 +379,33 @@ function heroUse(world, key){
 const heroBandage = world => heroUse(world, 'bandage');
 
 /* ---------- enemy turn ---------- */
-/* An ash hound runs at whoever is nearest, you or a companion, and bites
-   while it has the AP. A frightened one spends its turn running away instead. */
+/* An enemy goes for whoever is nearest, you or a companion. Biters run up
+   and bite; shooters stop as soon as they have a clear line. A frightened one
+   spends its turn running away instead. */
 async function enemyTurn(world, e){
-  const atk = e.def.attack;
+  const atk = e.def.attack, ranged = atk.range > 1;
   await wait(200);
   for (let safety = 0; safety < 30 && e.ap > 0 && world.hero.alive; safety++){
-    const hero = nearestOf(e, [world.hero, ...world.allies.filter(a => a.alive)]);       // "hero" here is this bite's target
+    const target = nearestOf(e, [world.hero, ...world.allies.filter(a => a.alive)]);
+    const inReach = from => ranged ? tileDist(from, target) <= atk.range && hasLineOfSight(world, from, target) : tileDist(from, target) <= 1;
     if (e.conditions.frightened){
-      const t = fleeStep(world, e, hero);
+      const t = fleeStep(world, e, target);
       if (!t) break;
       e.ap--; await stepTo(e, t);
-    } else if (tileDist(e, hero) <= 1){
+    } else if (inReach(e)){
       if (e.ap < atk.ap) break;
       e.ap -= atk.ap;
-      const chance = hitChance({ skill:atk.skill, acc:atk.acc, evasion:evasionOf(hero), dist:1, range:1 });
-      const r = resolveAttack({ chance, dmg:atk.dmg, type:atk.type, bonus:0, critChance:atk.crit }, hero);
-      await animateBlow(world, e, hero, true);
-      reportBlow(world, e, hero, r, 'ITS ' + atk.name);
+      const chance = hitChance({ skill:atk.skill, acc:atk.acc, evasion:evasionOf(target), dist:tileDist(e, target), range:atk.range, cover: ranged && hasCover(world, e, target) }) || 5;
+      const r = resolveAttack({ chance, dmg:atk.dmg, type:atk.type, bonus:0, critChance:atk.crit }, target);
+      face(e, target);
+      await animateBlow(world, e, target, !ranged, atk.type === 'burn' ? 'm3' : 'w');
+      reportBlow(world, e, target, r, 'ITS ' + atk.name);
+      if (r.hit && atk.blight && target.kind === 'hero' && target.alive && d100() > target.blightRes){
+        addBlight(target, atk.blight); say(world, 'THE BITE FESTERS. BLIGHT ' + target.blight + '.', 'm2'); }
       checkEnd(world);
       await wait(180);
     } else {
-      const path = findPath(world, e, (i, j) => Math.max(Math.abs(i - hero.i), Math.abs(j - hero.j)) === 1);
+      const path = findPath(world, e, (i, j) => inReach({ i, j }));
       if (!path || !path.length) break;
       e.ap--; await stepTo(e, path[0]);
     }

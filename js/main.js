@@ -7,7 +7,7 @@ drawTo(canvas.getContext('2d'));
 /* ---------- screen size and fullscreen ---------- */
 /* View.fill: nothing on the page but the game. True in real fullscreen, and
    also used on its own when the browser will not allow fullscreen. */
-const View = { fill:false, toast:null, toastUntil:0, askedOnce:false };
+const View = { fill:false, escLocked:false, toast:null, toastUntil:0, askedOnce:false };
 const isFullscreen = () => !!document.fullscreenElement || View.fill;
 /* The biggest whole-number scale that fits the space we have. */
 function roomFor(){
@@ -43,7 +43,17 @@ function setFullscreen(on){
   if (!on){ if (document.fullscreenElement) document.exitFullscreen(); setFill(false); return; }
   setFill(true);
   const root = document.documentElement;
-  if (root.requestFullscreen) root.requestFullscreen().catch(() => {});       // refused (for example inside a frame): the page still fills its window
+  if (root.requestFullscreen) root.requestFullscreen().then(lockEscape).catch(() => {});       // refused (for example inside a frame): the page still fills its window
+}
+/* Normally the browser itself takes Esc to leave fullscreen, before the game
+   ever sees the key. Where the browser supports "keyboard lock" (Chrome and
+   Edge), we ask for Esc: a tap then reaches the game and opens the options,
+   and the browser leaves fullscreen only when Esc is HELD. Other browsers
+   cannot do this, so there a tap of Esc leaves real fullscreen, and we keep
+   the game filling the window and open the options instead. */
+function lockEscape(){
+  View.escLocked = false;
+  if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).then(() => { View.escLocked = true; }).catch(() => {});
 }
 const toggleFullscreen = () => { setFullscreen(!isFullscreen()); toast(isFullscreen() ? 'FULLSCREEN ON (F)' : 'FULLSCREEN OFF (F)'); };
 /* Browsers only allow fullscreen after a click or key press, so "start in
@@ -53,7 +63,12 @@ function firstGesture(){
   View.askedOnce = true;
   if (Settings.fullscreen) setFullscreen(true);
 }
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && View.fill){ Settings.fullscreen = false; saveSettings(); setFill(false); } });
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement || !View.fill) return;
+  if (View.escLocked){ Settings.fullscreen = false; saveSettings(); setFill(false); }        // Esc was held: really leave
+  else if (!App.overlay) App.overlay = 'options';                                           // Esc was tapped: stay filling the window, open the options
+  View.escLocked = false;
+});
 addEventListener('resize', fitCanvas); fitCanvas();
 
 function pointerTo(e){
@@ -98,8 +113,10 @@ function frameLoop(now){
   } else if (Input.keys.includes('Escape')){
     if (aiming){ world.casting = null; world.spellMenu = false; } else App.overlay = 'options';
   }
-  /* Right click opens the pack, like pressing I. (With the pack open it is the item menu, or closes the pack.) */
+  /* Right click opens the pack, like pressing I, and closes any menu that is open.
+     (Inside the pack it is the item menu, or closes the pack when not on an item.) */
   if (inGame && !wasOpen && !App.overlay && Input.rightClick) App.overlay = 'pack';
+  else if (wasOpen && wasOpen !== 'pack' && App.overlay === wasOpen && Input.rightClick) App.overlay = null;      // any other menu: right click closes it
   /* C opens the character sheet, I the pack, J the journal and K crafting; the same key closes it again. */
   if (inGame) for (const key of Input.keys){
     const panel = HOTKEYS[key.toLowerCase()];

@@ -14,7 +14,7 @@ const QUESTS = {
   hounds:{ name:'THIN THE PACK', giver:'WARDEN OSK', need:5,
     goal:(q) => q.count >= 5 ? 'RETURN TO WARDEN OSK AT THE LASTLIGHT GATE.' : 'KILL ASH HOUNDS ANYWHERE IN THE REACH: ' + q.count + ' OF 5.',
     ready:(q) => q.count >= 5,
-    on:{ kill(q){ q.count++; } },
+    on:{ kill(q, enemy){ if (enemy.def && enemy.def.hound) q.count++; } },
     reward:{ coin:60, xp:100 } },
   caravan:{ name:'THE MISSING CARAVAN', giver:'OLD JORY',
     start(){ Game.known.caravan = true; },
@@ -23,6 +23,19 @@ const QUESTS = {
     ready:(q, ch) => stackCount(ch, 'ledger') > 0,
     take:{ ledger:1 },
     reward:{ coin:50, xp:150 } },
+  reavers:{ name:'BREAK THE REAVERS', giver:'REEVE HALDA',
+    start(){ Game.known.reavers = true; },
+    /* counts every reaver you have ever killed, so clearing the camp before taking the job still counts */
+    goal:() => reaversKilled() >= 4 ? 'RETURN TO REEVE HALDA IN CINDERFORD.' : 'KILL REAVERS. THEIR CAMP IS NORTH OF THE EAST ROAD, MARKED ON YOUR MAP: ' + reaversKilled() + ' OF 4.',
+    ready:() => reaversKilled() >= 4,
+    reward:{ coin:90, xp:180 } },
+  archive:{ name:'WHAT THE ARCHIVE KEPT', giver:'REEVE HALDA',
+    start(){ Game.known.archive = true; },
+    goal:(q, ch) => stackCount(ch, 'core') ? 'BRING THE ARCHIVE CORE TO REEVE HALDA IN CINDERFORD.'
+                                           : 'TAKE THE CORE FROM THE STRONGBOX IN THE QUIET ARCHIVE, SOUTH OF LASTLIGHT. THE BOX IS LOCKED: BRING LOCKPICKS AND LOCKS + TRAPS 60.',
+    ready:(q, ch) => stackCount(ch, 'core') > 0,
+    take:{ core:1 },
+    reward:{ coin:120, xp:220, items:() => [makeWeapon('carbine')] } },
   glass:{ name:'GLASS FOR THE BLIGHTWRIGHT', giver:'BROTHER ASHLOCK',
     goal:(q, ch) => stackCount(ch, 'glass') >= 2 ? 'BRING THE BARROW GLASS TO BROTHER ASHLOCK IN LASTLIGHT.'
                                                 : 'FIND BARROW GLASS AT THE GLASS BARROW: ' + stackCount(ch, 'glass') + ' OF 2.',
@@ -32,6 +45,7 @@ const QUESTS = {
 };
 
 /* ---------- rules ---------- */
+const reaversKilled = () => (Game.kills.reaver || 0) + (Game.kills.reaverGun || 0);
 const questState = id => Game.quests[id] || null;
 const questOpen = id => !!Game.quests[id] && !Game.quests[id].done;
 const questReady = id => questOpen(id) && QUESTS[id].ready(Game.quests[id], Game.hero);
@@ -43,6 +57,7 @@ function startQuest(id){
 }
 /* Something happened in the world; let every open quest hear about it. */
 function questEvent(kind, subject){
+  if (kind === 'kill' && subject.def){ const id = Object.keys(ENEMIES).find(k => ENEMIES[k] === subject.def); Game.kills[id] = (Game.kills[id] || 0) + 1; }      // a running tally by enemy type
   for (const id in Game.quests){
     const quest = QUESTS[id], q = Game.quests[id];
     if (!q.done && quest.on && quest.on[kind]) quest.on[kind](q, subject);
@@ -82,7 +97,7 @@ Overlays.journal = function(){
   dim(); frame(42, 8, 300, 190, 'u1');
   text('JOURNAL', 50, 14, 'b3');
   textRight(ids.filter(id => Game.quests[id].done).length + ' OF ' + ids.length + ' DONE', 334, 14, 'c3');
-  if (!ids.length) wrap('NO QUESTS YET. THE PEOPLE OF LASTLIGHT, AT THE EAST END OF THE OLD ROAD, HAVE WORK FOR TRAVELLERS.', 66).forEach((l, n) => text(l, 50, 30 + n * 8, 'c3'));
+  if (!ids.length) wrap('NO QUESTS YET. THE PEOPLE OF LASTLIGHT AND CINDERFORD, ALONG THE OLD ROAD TO THE EAST, HAVE WORK FOR TRAVELLERS.', 66).forEach((l, n) => text(l, 50, 30 + n * 8, 'c3'));
   let y = 28;
   /* open quests first, finished ones after */
   for (const id of [...ids.filter(id => !Game.quests[id].done), ...ids.filter(id => Game.quests[id].done)]){
