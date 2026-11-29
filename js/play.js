@@ -16,7 +16,10 @@ Screens.play = function(dt){
   const tx = (focus.x - focus.y) * 16, ty = (focus.x + focus.y) * 8 - 6;
   if (!w.cam) w.cam = { x:tx, y:ty };
   const k = Math.min(1, dt / 160); w.cam.x += (tx - w.cam.x) * k; w.cam.y += (ty - w.cam.y) * k;
-  const ox = VIEW_CX - Math.round(w.cam.x), oy = VIEW_CY - Math.round(w.cam.y);
+  /* WASD or the arrow keys slide the view to look around, in a fight too. It snaps back when you walk or a new turn starts. */
+  if (!App.overlay) for (const key of Input.keys){ const d = panKey(key); if (d){ w.look.x = clamp(w.look.x + d[0] * 32, -192, 192); w.look.y = clamp(w.look.y + d[1] * 24, -120, 120); } }
+  w.look.nowX += (w.look.x - w.look.nowX) * k; w.look.nowY += (w.look.y - w.look.nowY) * k;
+  const ox = VIEW_CX - Math.round(w.cam.x + w.look.nowX), oy = VIEW_CY - Math.round(w.cam.y + w.look.nowY);
 
   let hover = findHover(w, ox, oy);
   /* a click anywhere outside the open spell list just closes it */
@@ -94,7 +97,7 @@ function findHover(w, ox, oy){
   const path = findPath(w, hero, (pi, pj) => pi === i && pj === j);
   if (!path) return null;
   const exit = objectAt(w, i, j);
-  return { type:'move', path, tooFar: combat && path.length > hero.ap, exit: !!(exit && exit.exit) };
+  return { type:'move', path, tooFar: combat && path.length > hero.ap, exit: !!(exit && exit.exit), stairs: exit && exit.stairs ? w.area.objects[j][i] : null };
 }
 function hoverHint(w, h){
   if (!h) return null;
@@ -102,6 +105,7 @@ function hoverHint(w, h){
   if (h.type === 'loot' && h.box.lock && !h.blocked) return h.box.name + ': LOCKED. ' + (lockBlocker(w.hero, h.box) || 'CLICK TO PICK THE LOCK');
   if (h.type === 'loot') return h.box.name + (h.blocked ? ': FINISH THE FIGHT FIRST' : h.box.items.length ? ': CLICK TO OPEN' : ': EMPTY');
   if (h.type === 'move' && h.exit && !h.tooFar) return w.mode === 'combat' ? 'BREAK AWAY: ' + h.path.length + ' AP, IF NO ENEMY IS NEXT TO YOU' : 'LEAVE FOR THE WORLD MAP';
+  if (h.type === 'move' && h.stairs && w.mode !== 'combat') return (h.stairs === '>' ? 'STAIRS DOWN TO ' : 'STAIRS UP TO ') + AREAS[w.area.stairs[h.stairs]].floor;
   if (h.type === 'move') return w.mode !== 'combat' ? null : (h.tooFar ? 'TOO FAR: ' : 'MOVE: ') + h.path.length + ' AP';
   const t = h.target, head = t.name + ' ' + t.hp + '/' + t.maxHp + ' - ';
   if (h.why) return head + h.why;
@@ -253,13 +257,13 @@ function drawSpellMenu(w){
 
 function clockText(clock){ const m = clock % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 function drawTopBar(w, hover){
-  let banner = 'EXPLORING - ' + clockText(w.clock);
+  let banner = (w.area.floor || 'EXPLORING') + ' - ' + clockText(w.clock);         // in a deep place, the floor's name
   if (w.mode === 'combat') banner = 'ROUND ' + w.round + ' - ' + (w.turn === w.hero ? 'YOUR TURN' : w.turn ? w.turn.name : '');
   if (w.mode === 'over') banner = 'THE ROAD ENDS HERE';
   frame(4, 4, textWidth(banner) + 10, 11, 'u2'); text(banner, 9, 7, 'b3');
   let hint = Input.hint || hoverHint(w, hover);
   if (!hint && w.casting !== null) hint = w.hero.spells[w.casting].name + ': CLICK A TARGET. ESC CANCELS.';
-  if (!hint && w.mode === 'explore' && !w.result) hint = w.area.town ? 'CLICK SOMEONE TO TALK. THE BRASS ARROWS LEAD OUT.' : w.enemies.some(e => e.alive) ? 'CLICK A TILE TO WALK' : 'WALK TO THE BRASS ARROWS AT A ROAD END TO LEAVE';
+  if (!hint && w.mode === 'explore' && !w.result) hint = w.area.town ? 'CLICK SOMEONE TO TALK. THE BRASS ARROWS LEAD OUT.' : w.enemies.some(e => e.alive) ? 'CLICK A TILE TO WALK' : w.area.stairs && !w.entry ? 'THE WAY OUT IS BACK UP THE STAIRS' : 'WALK TO THE BRASS ARROWS AT A ROAD END TO LEAVE';
   if (hint){ frame(4, 17, textWidth(hint) + 10, 11, 'u1'); text(hint, 9, 20, 'w'); }
   drawParty(4, 31);
   if ((w.hero.pointsToSpend || w.hero.perksToPick) && !w.result && w.mode === 'explore' && uiButton(206, 3, 56, 'LEVEL UP', { hot:true, hint:'SPEND YOUR LEVEL GAINS (L)' })) openLevelUp();
@@ -279,16 +283,15 @@ function drawWonPanel(w){
   textCentre(w.fightKills + (w.fightKills === 1 ? ' ENEMY' : ' ENEMIES') + ' DEFEATED. +' + w.xpGained + ' XP.', 192, 78, 'w');
   textCentre(up ? '+' + hero.hpPerLevel * w.levelsGained + ' MAX HEALTH. ' + hero.pointsToSpend + ' SKILL POINTS' + (hero.perksToPick ? ' AND A PERK.' : ' TO SPEND.')
                 : hero.xp + ' OF ' + xpForLevel(hero.level + 1) + ' XP TO LEVEL ' + (hero.level + 1) + '. HEALTH ' + hero.hp + '/' + hero.maxHp + '.', 192, 87, 'c4');
-  if (up){ if (uiButton(90, 102, 100, 'SPEND POINTS', { hot:true })){ w.result = null; openLevelUp(); } }
-  else if (uiButton(90, 102, 100, 'KEEP EXPLORING')) w.result = null;
-  if (uiButton(194, 102, 100, 'NEW CHARACTER')){ resetCreation(); App.screen = 'creation'; }
+  if (up && uiButton(90, 102, 100, 'SPEND POINTS', { hot:true })){ w.result = null; openLevelUp(); }
+  if (uiButton(up ? 194 : 142, 102, 100, 'KEEP EXPLORING')) w.result = null;
 }
 function drawDeadPanel(w){
   const hero = w.hero;
   frame(82, 48, 220, 78, 'u1');
   textCentre('YOU DIED', 192, 56, 'h3', 3);
   textCentre(hero.name + ' THE ' + hero.origin.name + ' FELL IN ROUND ' + w.round + '.', 192, 80, 'w');
-  textCentre('DEATH IS PERMANENT. THE ROAD WAITS FOR ANOTHER.', 192, 89, 'c4');
-  if (uiButton(90, 106, 100, 'NEW CHARACTER')){ resetCreation(); App.screen = 'creation'; }
-  if (uiButton(194, 106, 100, 'SAME BUILD AGAIN', { hint:'A TESTING SHORTCUT, NOT A SAVE' })) replayLastBuild();
+  textCentre(Settings.permadeath ? 'DEATH IS PERMANENT. THE ROAD WAITS FOR ANOTHER.' : 'LOAD A SAVED GAME, OR START DOWN THE ROAD AGAIN.', 192, 89, 'c4');
+  if (uiButton(90, 106, 100, 'LOAD GAME', { disabled: !w.anySaves, hot: w.anySaves, hint: w.anySaves ? null : 'NO SAVED GAMES' })) openSaves();       // save.js
+  if (uiButton(194, 106, 100, 'NEW CHARACTER')){ resetCreation(); App.screen = 'creation'; }
 }

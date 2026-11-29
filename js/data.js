@@ -52,7 +52,14 @@ const WEAPONS = {
   arcPistol:{weight:2, icon:'arc', name:'ARC PISTOL',     skill:'relic',    ap:4, dmg:[9,15],  type:'burn',     acc:15, range:8, mag:10, ammo:'cells', look:'arc'},
   sabre:    {weight:2, icon:'knife', name:'GRAVE SABRE',    skill:'melee',    ap:3, dmg:[8,13],  type:'physical', acc:15, range:1, crit:5, look:'knife'},
   carbine:  {weight:3, icon:'rifle', name:"REEVE'S CARBINE", skill:'guns',     ap:4, dmg:[10,17], type:'physical', acc:20, range:10, mag:8, ammo:'rounds', look:'rifle'},
-  throwKnife:{weight:0.3, icon:'knife', name:'THROWING KNIFE',skill:'throwing', ap:3, dmg:[4,8],   type:'physical', acc:15, range:5, thrown:true, look:'knife'}
+  throwKnife:{weight:0.3, icon:'knife', name:'THROWING KNIFE',skill:'throwing', ap:3, dmg:[4,8],   type:'physical', acc:15, range:5, thrown:true, look:'knife'},
+  /* Everything below is (guess). breaks: a thrown thing that is used up, not picked up again after the fight. */
+  hatchet:  {weight:1.5, icon:'hatchet', name:'HATCHET',        skill:'melee',    ap:3, dmg:[6,11],  type:'physical', acc:15, range:1, look:'club'},
+  maul:     {weight:6, icon:'maul', name:'FORGE MAUL',     skill:'melee',    ap:5, dmg:[13,22], type:'physical', acc:5,  range:1, str:7, crit:5, look:'club'},
+  scattergun:{weight:3.5, icon:'rifle', name:'SCATTERGUN',    skill:'guns',     ap:4, dmg:[12,20], type:'physical', acc:25, range:4, mag:2, ammo:'rounds', look:'rifle'},
+  arcLance: {weight:4.5, icon:'lance', name:'ARC LANCE',      skill:'relic',    ap:5, dmg:[14,22], type:'burn',     acc:20, range:12, mag:6, ammo:'cells', look:'rifle'},
+  kingsBlade:{weight:2, icon:'blade', name:"THE HOLLOW KING'S BLADE", skill:'melee', ap:3, dmg:[10,16], type:'burn', acc:20, range:1, crit:8, look:'knife'},
+  fireFlask:{weight:0.4, icon:'flask', name:'FIRE FLASK',     skill:'throwing', ap:4, dmg:[9,16],  type:'burn',     acc:15, range:5, thrown:true, breaks:true, look:'knife'}
 };
 
 /* look = which torso picture the hero sprite shows. */
@@ -61,7 +68,12 @@ const ARMOURS = {
   leathers:{icon:'leathers', name:'ROAD LEATHERS',  physical:2, burn:1, evasion:0,  ward:0,  weight:4,  look:'leathers'},
   plate:   {icon:'plate', name:'SCRAP PLATE',    physical:5, burn:2, evasion:-6, ward:0,  weight:12, look:'plate'},
   jerkin:  {icon:'leathers', name:'HOUNDSKIN JERKIN', physical:3, burn:2, evasion:0, ward:0, weight:5, look:'leathers'},
-  coat:    {icon:'coat', name:'WARDED COAT',    physical:1, burn:2, evasion:0,  ward:10, weight:3,  look:'coat'}
+  coat:    {icon:'coat', name:'WARDED COAT',    physical:1, burn:2, evasion:0,  ward:10, weight:3,  look:'coat'},
+  /* (guess) from here down */
+  platedJerkin:{icon:'leathers', name:'PLATED JERKIN', physical:4, burn:2, evasion:-2, ward:0, weight:7, look:'leathers'},
+  reaverMail:{icon:'plate', name:'REAVER MAIL',   physical:4, burn:1, evasion:-3, ward:0,  weight:8,  look:'plate'},
+  foundryPlate:{icon:'plate', name:'FOUNDRY PLATE', physical:7, burn:4, evasion:-8, ward:0, weight:16, look:'plate'},
+  saltCloak:{icon:'coat', name:'SALT-WEAVE CLOAK', physical:1, burn:1, evasion:4, ward:5, weight:2, look:'coat'}
 };
 
 /* Headgear. The rules doc has no helmet numbers yet, so most are cosmetic
@@ -71,12 +83,17 @@ const HEADS = {
   hat:    {name:'WIDE-BRIM HAT',   physical:0, burn:0, weight:0.3, look:'hat',     icon:'hat',     about:'KEEPS THE SUN AND THE ASH OFF.'},
   hood:   {name:"DRIFTER'S HOOD",  physical:0, burn:0, weight:0.3, look:'hood',    icon:'hood',    about:'PLAIN CLOTH, DEEP SHADOW.'},
   goggles:{name:'SALVAGE GOGGLES', physical:0, burn:0, weight:0.2, look:'goggles', icon:'goggles', about:'OLD-WORLD LENSES THAT STILL GLOW.'},
-  potHelm:{name:'IRON POT HELM',   physical:1, burn:0, weight:2,   look:'helm',    icon:'helm',    about:'A COOKING POT BEATEN INTO A HELMET.'}
+  potHelm:{name:'IRON POT HELM',   physical:1, burn:0, weight:2,   look:'helm',    icon:'helm',    about:'A COOKING POT BEATEN INTO A HELMET.'},
+  /* (guess) headgear can also carry ward and evasion */
+  houndHood:{name:'HOUNDSKIN HOOD', physical:1, burn:1, weight:0.5, look:'hood',    icon:'hood',    about:'CINDER-TOUGH HIDE, STITCHED WITH THE EARS LEFT ON.'},
+  reaverHelm:{name:'REAVER HELM',   physical:2, burn:0, weight:2.5, look:'helm',    icon:'helm',    about:'SPIKED IRON WITH SOMEONE ELSE\'S DENTS IN IT.'},
+  wardedHood:{name:'WARDED HOOD',   physical:0, burn:1, ward:10, weight:0.3, look:'hood', icon:'hood', about:'GRAVE-CLOTH SEWN WITH SILVER THREAD.'},
+  crown:  {name:'THE HOLLOW CROWN', physical:1, burn:2, ward:15, weight:1, look:'helm',    icon:'crown',   about:'IT HUMS AGAINST YOUR SKULL. IT WAS A KING\'S ONCE.'}
 };
 
 /* Countable things. ammo:true ones are counted in hero.ammo, the rest in hero.items.
    use: what happens when you use one. heal:[low, high] restores health (plus 1 per 15 Medicine),
-   cure:n eases Blight. quest:true things cannot be sold. */
+   cure:n eases Blight, focus:n restores Focus. quest:true things cannot be sold. */
 const STACKS = {
   rounds:   {name:'ROUNDS',      weight:0.05, icon:'ammo',    ammo:true, about:'POWDER CARTRIDGES FOR REVOLVERS AND RIFLES.'},
   cells:    {name:'CHARGE CELL', weight:0.3,  icon:'cell',    ammo:true, about:'REFILLS A RELIC WEAPON TO FULL. RARE.'},
@@ -88,6 +105,9 @@ const STACKS = {
   ashbloom: {name:'ASHBLOOM',    weight:0.1,  icon:'leaf',    about:'A GREY HERB THAT GROWS WHERE FIRES DIED. FOUND BY FORAGING AT CAMP.'},
   hide:     {name:'HOUND HIDE',  weight:0.6,  icon:'hide',    about:'CINDER-TOUGH SKIN FROM AN ASH HOUND.'},
   glass:    {name:'BARROW GLASS', weight:0.3, icon:'shard',   about:'A HUMMING SHARD FROM THE GLASS BARROW. IT HOLDS A CHARGE.'},
+  tea:      {name:'ASHBLOOM TEA', weight:0.2, icon:'tea',     use:{focus:12},     about:'RESTORES 12 FOCUS. TASTES OF SMOKE.'},
+  tar:      {name:'MERE TAR',    weight:0.5,  icon:'tar',     about:'BLACK, STICKY AND EAGER TO BURN. FOR FIRE FLASKS AND PROOFING.'},
+  heart:    {name:'FOUNDRY HEART', weight:2, icon:'heart', quest:true, about:'AN OLD-WORLD FURNACE CORE, STILL WARM. HARROW VESSA IN CINDERFORD WANTS IT.'},
   core:     {name:'ARCHIVE CORE', weight:1, icon:'cell', quest:true, about:'A WARM BRICK OF OLD-WORLD MEMORY. THE REEVE OF CINDERFORD WANTS IT.'},
   ledger:   {name:'CARAVAN LEDGER', weight:0.3, icon:'ledger', quest:true, about:'THE BOOK OF A CARAVAN THAT NEVER ARRIVED.'},
   toolRoll: {name:'TOOL ROLL',   weight:1,    icon:'pouch',   about:'PLIERS, FILES AND WIRE FOR TINKERING. NO USE YET.'},
@@ -152,7 +172,7 @@ const ENEMIES = {
   /* Everything below is (guess). look: drawn from the hero's layers instead of the hound picture.
      tone: skin colours for things that are not people. dies: how the log says it ends. */
   blightHound:{name:'BLIGHT HOUND', hp:34, ap:8, evasion:14, armour:{physical:1, burn:0}, ward:20,
-    AGI:7, PER:6, LCK:3, notice:7, hound:true, tint:true,
+    AGI:7, PER:6, LCK:3, notice:7, hound:true, tint:'blight',
     attack:{name:'BITE', skill:58, ap:3, dmg:[5,10], type:'physical', acc:15, crit:4, range:1, blight:1},     // its bite leaves Blight unless you resist
     xp:60},
   reaver:{name:'REAVER', hp:34, ap:7, evasion:10, armour:{physical:2, burn:1}, ward:0,
@@ -174,10 +194,47 @@ const ENEMIES = {
     AGI:4, PER:6, LCK:2, notice:6, dies:'LOCKS UP AND TOPPLES.',
     look:{armour:'plate', head:'helm', weapon:'arc', skin:0, hair:3, tone:['c3','c1']},
     attack:{name:'ARC BOLT', skill:55, ap:4, dmg:[7,12], type:'burn', acc:15, crit:3, range:8},
-    xp:90}
+    xp:90},
+  /* tint: which colours the hound picture is drawn in (HOUND_TINTS in art.js). noHide: nothing worth skinning. */
+  rustHound:{name:'RUST HOUND', hp:32, ap:7, evasion:8, armour:{physical:3, burn:1}, ward:40,
+    AGI:6, PER:6, LCK:2, notice:6, hound:true, noHide:true, tint:'rust', dies:'SEIZES UP AND FALLS APART.',
+    attack:{name:'IRON BITE', skill:58, ap:3, dmg:[6,11], type:'physical', acc:15, crit:3, range:1},
+    xp:75},
+  glassStalker:{name:'GLASS STALKER', hp:28, ap:9, evasion:20, armour:{physical:0, burn:3}, ward:20,
+    AGI:9, PER:7, LCK:4, notice:8, hound:true, noHide:true, tint:'glass', dies:'SHATTERS INTO SINGING SPLINTERS.',
+    attack:{name:'GLASS FANGS', skill:62, ap:3, dmg:[6,12], type:'physical', acc:15, crit:6, range:1, blight:1},
+    xp:95},
+  boneWarden:{name:'BONE WARDEN', hp:42, ap:7, evasion:10, armour:{physical:3, burn:0}, ward:30,
+    AGI:5, PER:5, LCK:2, notice:5, dies:'CLATTERS APART.',
+    look:{armour:'clothes', head:'helm', weapon:'knife', skin:0, hair:3, tone:['w','c4']},
+    attack:{name:'GRAVE BLADE', skill:62, ap:3, dmg:[7,12], type:'physical', acc:15, crit:5, range:1},
+    xp:100},
+  reaverBrute:{name:'REAVER BRUTE', hp:55, ap:6, evasion:6, armour:{physical:4, burn:1}, ward:0,
+    AGI:4, PER:4, LCK:3, notice:5, reaver:true, dies:'GOES DOWN LIKE A FELLED TREE.',
+    look:{armour:'plate', head:'helm', weapon:'club', skin:2, hair:0},
+    attack:{name:'MAUL', skill:60, ap:4, dmg:[10,17], type:'physical', acc:5, crit:4, range:1},
+    xp:110},
+  /* ----- the three bosses ----- */
+  reaverChief:{name:'REAVER CHIEF', hp:80, ap:8, evasion:14, armour:{physical:4, burn:1}, ward:10,
+    AGI:6, PER:7, LCK:5, notice:7, reaver:true, dies:'DIES CURSING YOUR NAME.',
+    look:{armour:'plate', head:'hat', weapon:'rifle', skin:1, hair:1},
+    attack:{name:'CARBINE', skill:70, ap:4, dmg:[9,16], type:'physical', acc:20, crit:6, range:9},
+    xp:250},
+  hollowKing:{name:'HOLLOW KING', hp:100, ap:7, evasion:10, armour:{physical:4, burn:6}, ward:50,
+    AGI:5, PER:6, LCK:4, notice:7, dies:'KNEELS, AND IS ONLY ASH IN A CROWN.',
+    look:{armour:'plate', head:'helm', weapon:'knife', skin:0, hair:3, tone:['m3','m1']},
+    attack:{name:'BURNING BLADE', skill:72, ap:3, dmg:[9,16], type:'burn', acc:20, crit:6, range:1},
+    xp:350},
+  forgeHulk:{name:'FORGE HULK', hp:120, ap:6, evasion:2, armour:{physical:7, burn:4}, ward:60,
+    AGI:3, PER:5, LCK:2, notice:6, dies:'GRINDS TO A HALT, VENTING STEAM.',
+    look:{armour:'plate', head:'helm', weapon:'club', skin:0, hair:3, tone:['r3','r1']},
+    attack:{name:'FORGE HAMMER', skill:68, ap:4, dmg:[12,20], type:'physical', acc:10, crit:4, range:1},
+    xp:350}
 };
-/* Which letter in an area's object grid stands for which enemy. */
-const ENEMY_CODES = { h:'ashHound', y:'blightHound', v:'reaver', g:'reaverGun', z:'wight', e:'sentry' };
+/* Which letter in an area's object grid stands for which enemy. Lower-case letters and digits only:
+   capital letters are kept for the people in towns. */
+const ENEMY_CODES = { h:'ashHound', y:'blightHound', v:'reaver', g:'reaverGun', z:'wight', e:'sentry',
+  u:'rustHound', k:'glassStalker', n:'boneWarden', a:'reaverBrute', 1:'reaverChief', 2:'hollowKing', 3:'forgeHulk' };
 
 const RANDOM_NAMES = ['MARA','JONAH','WREN','CASS','ODELL','TAMSIN','BRAM','ISOLDE','RHETT','NELL','CORBIN','SABLE'];
 /* Cosmetic choices. Values are palette colour names: [light, shade]. */

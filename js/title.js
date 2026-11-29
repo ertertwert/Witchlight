@@ -1,6 +1,7 @@
 /* title.js - the opening screen. */
 const GAME_TITLE = 'WITCHLIGHT';      // working title
 const Screens = {};
+const Title = { saves:null };       // are there any saved games? null = not looked yet
 /* Faint stars in the void behind everything. */
 function drawBackdrop(){
   rect(0, 0, SCREEN_W, SCREEN_H, 'void');
@@ -27,7 +28,8 @@ Screens.title = function(){
 
   textCentre(GAME_TITLE, 192, 16, 'k', 4); textCentre(GAME_TITLE, 191, 15, 'm2', 4);
   textCentre('THE OLD WORLD BURNED. WHAT GREW BACK IS STRANGE.', 192, 42, 'c4');
-  if (uiButton(152, 178, 80, 'NEW GAME')){ resetCreation(); App.screen = 'creation'; }
-  if (uiButton(152, 194, 80, 'OPTIONS')) App.overlay = 'options';
-  text('FIRST PLAYABLE SLICE', 4, 208, 'u3');
+  if (Title.saves === null) Title.saves = anySaves();              // save.js: looked up once, not every frame
+  if (uiButton(68, 184, 80, 'NEW GAME', { hot: !Title.saves })){ resetCreation(); App.screen = 'creation'; }
+  if (uiButton(152, 184, 80, 'LOAD GAME', { disabled: !Title.saves, hot: Title.saves, hint: Title.saves ? null : 'NO SAVED GAMES YET' })) openSaves();
+  if (uiButton(236, 184, 80, 'OPTIONS')) App.overlay = 'options';
 };

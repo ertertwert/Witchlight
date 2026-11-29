@@ -13,7 +13,13 @@ const RECIPES = [
   { id:'knives',  name:'THROWING KNIVES',   skill:'tinker',   level:30, needs:{ scrap:1 }, tools:true,  makes:() => makeWeapon('throwKnife', 0, 2) },
   { id:'rounds',  name:'ROUNDS',            skill:'tinker',   level:40, needs:{ scrap:1 }, tools:true,  makes:() => makeStack('rounds', 6) },
   { id:'cell',    name:'CHARGE CELL',       skill:'machine',  level:50, needs:{ glass:2, scrap:1 }, tools:true, makes:() => makeStack('cells', 1) },
-  { id:'jerkin',  name:'HOUNDSKIN JERKIN',  skill:'survival', level:45, needs:{ hide:4, rags:2 },       makes:() => makeArmour('jerkin') }
+  { id:'jerkin',  name:'HOUNDSKIN JERKIN',  skill:'survival', level:45, needs:{ hide:4, rags:2 },       makes:() => makeArmour('jerkin') },
+  { id:'tea',     name:'ASHBLOOM TEA',      skill:'survival', level:30, needs:{ ashbloom:2 },           makes:() => makeStack('tea', 1) },
+  { id:'houndHood', name:'HOUNDSKIN HOOD',  skill:'survival', level:40, needs:{ hide:2, rags:1 },       makes:() => makeHead('houndHood') },
+  { id:'lockpicks', name:'LOCKPICKS',       skill:'tinker',   level:50, needs:{ scrap:2 }, tools:true,  makes:() => makeStack('lockpicks', 1) },
+  { id:'maul',    name:'FORGE MAUL',        skill:'tinker',   level:60, needs:{ scrap:6 }, tools:true,  makes:() => makeWeapon('maul') },
+  { id:'flask',   name:'FIRE FLASKS',       skill:'tinker',   level:35, needs:{ tar:1, rags:1 },        makes:() => makeWeapon('fireFlask', 0, 2), taught:true },
+  { id:'platedJerkin', name:'PLATED JERKIN', skill:'tinker',  level:55, needs:{ hide:4, scrap:4, rags:2 }, tools:true, makes:() => makeArmour('platedJerkin'), taught:true }
 ];
 const RECIPE_BY_ID = Object.fromEntries(RECIPES.map(r => [r.id, r]));
 const knownRecipes = () => RECIPES.filter(r => !r.taught || Game.learned[r.id]);

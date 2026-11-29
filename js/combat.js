@@ -4,10 +4,11 @@
    Actions are async functions so they can wait for their animations. */
 
 /* Build the state of one area. area is an entry from AREAS, or a generated encounter. */
-function newWorld(ch, area, clock){
+function newWorld(ch, area, clock, arrive){
   const world = {
     area,
     hero:null, enemies:[], npcs:[], allies:[], actors:[], homes:{}, objects:[], statics:[], containers:[],
+    stairs:{},                   // where the '>' and '<' stairs are, if this floor has any
     mode:'explore',              // 'explore' | 'combat' | 'over'
     result:null,                 // 'won' | 'dead' once the fight is settled
     clock,                       // minutes since the first midnight
@@ -15,6 +16,7 @@ function newWorld(ch, area, clock){
     busy:false,                  // true while an action is animating
     aim:false, casting:null,     // aimed-shot toggle; index of the spell being targeted
     spellMenu:false,             // is the spell list open?
+    look:{ x:0, y:0, nowX:0, nowY:0 },       // how far WASD or the arrow keys have slid the view
     log:[], floaters:[], shots:[], cam:null, xpGained:0, fightXp:0, fightKills:0, fightHides:0, levelsGained:0
   };
   for (let j = 0; j < MAP_N; j++){
@@ -26,17 +28,18 @@ function newWorld(ch, area, clock){
       const loot = area.loot && (area.loot[ch2 + '@' + i + ',' + j] || area.loot[ch2]);
       if (loot) world.containers.push({ i, j, code:ch2, name:loot.name, items:loot.items(), lock:loot.lock || 0 });
       if (ch2 === 'H') world.entry = { i, j };
+      if (type && type.stairs) world.stairs[ch2] = { i, j };
       if (ENEMY_CODES[ch2]) world.enemies.push(newEnemy(ENEMIES[ENEMY_CODES[ch2]], i, j));
       if (area.people && area.people[ch2]){ world.npcs.push(newNpc(area.people[ch2], i, j)); world.homes[area.people[ch2]] = { i, j }; }          // town.js
     }
   }
-  placeHero(world, ch);
+  placeHero(world, ch, arrive);
   if (area.intro) say(world, area.intro, 'c4');
   return world;
 }
-/* Stand the hero on the area's arrival tile, ready to explore. */
-function placeHero(world, ch){
-  const { i, j } = world.entry;
+/* Stand the hero on the area's arrival tile, ready to explore. arrive: '<' or '>' to come in by those stairs instead. */
+function placeHero(world, ch, arrive){
+  const { i, j } = (arrive && world.stairs[arrive]) || world.entry || world.stairs['<'];
   world.hero = Object.assign(ch, { kind:'hero', i, j, x:i, y:j, facing:1, guard:0, conditions:{}, alive:true, shake:0, walkFrame:0 });
   world.cam = null; world.result = null; world.casting = null; world.spellMenu = false;
   placeAllies(world);                // party.js: companions arrive beside you; also fills world.actors
@@ -72,9 +75,9 @@ async function stepTo(actor, t){
    exploring each tile takes 5 minutes, and a hound may notice you. */
 async function heroWalk(world, path){
   if (world.busy) return;
-  world.busy = true;
+  world.busy = true; world.look.x = world.look.y = 0;
   const hero = world.hero;
-  let leaving = false;
+  let leaving = false, stairs = null;
   for (const t of path){
     if (world.mode === 'combat'){ if (hero.ap < 1) break; hero.ap--; }
     /* a companion standing in the way swaps places with you */
@@ -97,11 +100,14 @@ async function heroWalk(world, path){
       }
       leaving = true; break;
     }
+    /* stairs lead to another floor, but not in the middle of a fight */
+    if (here && here.stairs && world.mode === 'explore'){ stairs = world.area.objects[hero.j][hero.i]; break; }
   }
   /* give stragglers a moment to catch up */
-  for (let n = 0; n < 3 && !leaving && world.mode === 'explore' && followHero(world); n++) await wait(WALK_MS * .8);
+  for (let n = 0; n < 3 && !leaving && !stairs && world.mode === 'explore' && followHero(world); n++) await wait(WALK_MS * .8);
   world.busy = false;
   if (leaving) leaveArea();
+  if (stairs) takeStairs(world, stairs);          // worldmap.js
 }
 const PACK_RANGE = 4;             // (guess) hounds this close to an alerted one join its fight
 const notices = (world, e) => tileDist(e, world.hero) <= e.def.notice && hasLineOfSight(world, e, world.hero);
@@ -136,7 +142,7 @@ async function nextTurn(world){
     if (world.turnIndex >= world.order.length){ world.turnIndex = 0; world.round++; world.clock++; }
     const actor = world.order[world.turnIndex];
     if (!actor.alive) continue;
-    world.turn = actor;
+    world.turn = actor; world.look.x = world.look.y = 0;
     actor.ap = actor.maxAp; actor.guard = 0;
     if (actor.kind === 'hero'){
       if (world.round > 1) actor.focus = Math.min(actor.maxFocus, actor.focus + actor.focusRegen);
@@ -165,7 +171,11 @@ async function heroEndTurn(world){
 function checkEnd(world){
   if (world.mode !== 'combat') return;
   const hero = world.hero;
-  if (!hero.alive){ world.mode = 'over'; world.result = 'dead'; world.turn = null; return; }
+  if (!hero.alive){
+    world.mode = 'over'; world.result = 'dead'; world.turn = null;
+    if (Settings.permadeath && Game.slot) deleteSlot(Game.slot);          // save.js: the hard option
+    world.anySaves = anySaves(); return;
+  }
   if (world.order.every(a => a.kind !== 'enemy' || !a.alive)){
     world.mode = 'explore'; world.result = 'won'; world.turn = null; world.casting = null; hero.guard = 0;
     for (const a of world.allies) a.guard = 0;
@@ -201,7 +211,7 @@ function hurt(world, target, amount){
   target.alive = false;
   if (target.kind === 'enemy'){
     world.fightXp += target.def.xp; world.fightKills++;
-    if (target.def.hound && d100() <= HIDE_CHANCE + world.hero.skills.survival / 2) world.fightHides++;      // skinned after the fight
+    if (target.def.hound && !target.def.noHide && d100() <= HIDE_CHANCE + world.hero.skills.survival / 2) world.fightHides++;      // skinned after the fight
     questEvent('kill', target);                  // quests.js
   }
   if (target.kind === 'ally'){ Game.party.splice(Game.party.indexOf(target), 1); say(world, target.name + ' FALLS AND DOES NOT RISE.', 'h3'); return; }
@@ -248,7 +258,7 @@ async function heroAttack(world, target){
   const hero = world.hero, w = o.weapon, d = w.def;
   hero.ap -= o.cost;
   if (d.mag) w.loaded--;
-  if (d.thrown){ w.count--; hero.thrown = (hero.thrown || 0) + 1; }
+  if (d.thrown){ w.count--; if (!d.breaks) hero.thrown = (hero.thrown || 0) + 1; }      // knives are picked up afterwards, flasks are gone
   const bonus = o.melee ? hero.meleeBonus : d.thrown ? Math.floor(hero.meleeBonus / 2) : 0;
   const r = resolveAttack({ chance:o.chance, dmg:d.dmg, type:d.type, bonus,
     critChance: hero.crit + (d.crit || 0) + (world.aim ? (o.steady ? 20 : 10) : 0) }, target);
@@ -360,6 +370,7 @@ function useBlocker(world, key){
   if (world.busy || world.mode === 'over') return 'NOT NOW';
   if (use.heal && hero.hp >= hero.maxHp) return 'HEALTH IS FULL';
   if (use.cure && !hero.blight) return 'NO BLIGHT TO EASE';
+  if (use.focus && hero.focus >= hero.maxFocus) return 'FOCUS IS FULL';
   if (world.mode === 'combat' && (world.turn !== hero || hero.ap < smallCost(hero))) return 'NEEDS ' + smallCost(hero) + ' AP ON YOUR TURN';
   return null;
 }
@@ -373,6 +384,7 @@ function heroUse(world, key){
     hero.hp = Math.min(hero.maxHp, hero.hp + roll(use.heal[0], use.heal[1]) + Math.floor(hero.skills.medicine / 15) + (hasPerk(hero, 'fieldMedic') ? 4 : 0));
     say(world, 'YOU USE THE ' + STACKS[key].name + ': +' + (hero.hp - before) + ' HEALTH.', 'c4'); floater(world, hero, '+' + (hero.hp - before), 'w');
   }
+  if (use.focus){ hero.focus = Math.min(hero.maxFocus, hero.focus + use.focus); say(world, 'YOU DRINK THE ' + STACKS[key].name + '. FOCUS ' + hero.focus + '/' + hero.maxFocus + '.', 'm2'); }
   if (use.cure){ addBlight(hero, -Math.min(use.cure, hero.blight)); say(world, 'YOU DRINK THE ' + STACKS[key].name + '. BLIGHT ' + hero.blight + '.', 'c4'); }
   refreshCharacter(hero);
 }

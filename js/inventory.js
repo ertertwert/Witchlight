@@ -156,6 +156,23 @@ function lootItem(world, container, item){
     if (n >= 0) world.statics.splice(n, 1);
   }
 }
+/* Take the ammunition back out of a weapon. Rounds come out one for one. A charge cell
+   only comes back if it is still full: a part-spent cell cannot be saved. */
+function unloadBlocker(world, inst){
+  const d = inst.def;
+  if (!d.mag || inst.loaded <= 0) return 'EMPTY';
+  if (world.busy || world.mode !== 'explore') return 'NOT IN A FIGHT';
+  if (d.ammo === 'cells' && inst.loaded < d.mag) return 'CELL PART SPENT';
+  return null;
+}
+function unloadWeapon(world, inst){
+  const ch = world.hero, d = inst.def;
+  if (unloadBlocker(world, inst)) return;
+  const n = d.ammo === 'cells' ? 1 : inst.loaded;
+  inst.loaded = 0;
+  takeItem(ch, makeStack(d.ammo, n));
+  say(world, 'YOU UNLOAD THE ' + d.name + ': +' + n + ' ' + STACKS[d.ammo].name + '.', 'c4');
+}
 const containerAt = (world, i, j) => world.containers.find(k => k.i === i && k.j === j) || null;
 
 /* ---------- panels ---------- */
@@ -174,7 +191,8 @@ function weightLine(ch, x, y){
   text('CARRYING ' + ch.weight + ' OF ' + ch.carry + ' KG' + (over ? ': TOO HEAVY, -' + ch.overweight + ' AP' : ''), x, y, over ? 'h3' : 'c3');
 }
 
-const Pack = { selected:null, menu:null };       // the item or slot id picked in the pack panel; the open right-click menu
+const Pack = { selected:null, menu:null, page:0 };       // the item or slot id picked in the pack panel; the open right-click menu; which page of the list
+const PACK_ROWS = 12;
 /* Double click: do the obvious thing with an item or a worn slot. */
 function quickUse(world, target){
   if (typeof target === 'string') unequipSlot(world, target);
@@ -186,10 +204,12 @@ function quickUse(world, target){
 function packMenuOptions(world, target){
   const ch = world.hero, worn = typeof target === 'string', item = worn ? slotItem(ch, target) : target;
   if (!item) return [];
-  if (worn) return [{ label:'TAKE OFF', off: !!gearBlocker(world, item.kind), run:() => quickUse(world, target) }];
   const options = [];
+  const unload = () => { if (item.kind === 'weapon' && item.inst.def.mag) options.push({ label:'UNLOAD', off: !!unloadBlocker(world, item.inst), run:() => unloadWeapon(world, item.inst) }); };
+  if (worn){ options.push({ label:'TAKE OFF', off: !!gearBlocker(world, item.kind), run:() => quickUse(world, target) }); unload(); return options; }
   if (item.kind !== 'stack') options.push({ label:'EQUIP', off: !!gearBlocker(world, item.kind), run:() => quickUse(world, item) });
   else if (STACKS[item.key].use) options.push({ label:'USE', off: !!useBlocker(world, item.key), run:() => heroUse(world, item.key) });
+  unload();
   options.push({ label:'DROP', off: world.busy || App.screen === 'worldmap', run:() => {
     dropItem(world, item.kind === 'stack' ? makeStack(item.key, stackCount(ch, item.key)) : item); Pack.selected = null; } });
   return options;
@@ -219,7 +239,14 @@ Overlays.pack = function(){
   const items = packItems(ch);
   let chosen = null;                               // the selected item, wherever it is
   if (!items.length) text('YOUR PACK IS EMPTY.', 50, 30, 'c3');
-  items.slice(0, 12).forEach((item, n) => {
+  const pages = Math.max(1, Math.ceil(items.length / PACK_ROWS)), page = Pack.page = Math.min(Pack.page, pages - 1);
+  if (pages > 1 && !menu){
+    text((page + 1) + '/' + pages, 166, 187, 'c3');
+    if (smallButton(50, 184, '<', page === 0)) Pack.page--;
+    if (smallButton(63, 184, '>', page === pages - 1)) Pack.page++;
+    text('MORE', 78, 187, 'c3');
+  }
+  items.slice(page * PACK_ROWS, (page + 1) * PACK_ROWS).forEach((item, n) => {
     const same = Pack.selected && (Pack.selected === item || (item.kind === 'stack' && Pack.selected.key === item.key));
     if (same) chosen = item;
     if (drawItemRow(item, 46, 24 + n*13, 150, same)){
@@ -266,7 +293,7 @@ Overlays.pack = function(){
     }
     if (!worn && uiButton(250, 164, 38, 'DROP', { disabled: w.busy || App.screen === 'worldmap', hint: App.screen === 'worldmap' ? 'YOU CAN ONLY DROP THINGS INSIDE A PLACE' : null })){ dropItem(w, chosen); Pack.selected = null; }
   } else {
-    wrap('CLICK AN ITEM TO SEE IT. DOUBLE CLICK TO EQUIP OR TAKE OFF. RIGHT CLICK FOR A MENU, OR ON NOTHING TO CLOSE.', 33).forEach((l, n) => text(l, 204, 126 + n*7, 'c3'));
+    wrap('CLICK AN ITEM TO SEE IT. DOUBLE CLICK TO EQUIP OR TAKE OFF. RIGHT CLICK FOR A MENU (EQUIP, UNLOAD, DROP), OR ON NOTHING TO CLOSE.', 33).forEach((l, n) => text(l, 204, 126 + n*7, 'c3'));
   }
   if (uiButton(292, 180, 44, 'CLOSE')){ App.overlay = null; Pack.selected = null; Pack.menu = null; }
   if (menu){ Input.blocked = false; drawPackMenu(w, menu, clicked); }

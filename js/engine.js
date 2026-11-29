@@ -4,6 +4,9 @@
 
 /* Pointer position in game pixels, plus what happened this frame. */
 const Input = { x:-1, y:-1, click:false, rightClick:false, doubleClick:false, keys:[], blocked:false, cursor:'default' };
+/* WASD and the arrow keys both slide the view: on the world map, in a place and in a fight. */
+const PAN_KEYS = { a:[-1,0], arrowleft:[-1,0], d:[1,0], arrowright:[1,0], w:[0,-1], arrowup:[0,-1], s:[0,1], arrowdown:[0,1] };
+const panKey = key => PAN_KEYS[key.toLowerCase()] || null;
 const pointerIn = (x, y, w, h) => !Input.blocked && Input.x >= x && Input.x < x+w && Input.y >= y && Input.y < y+h;
 
 /* tween(ms, fn) calls fn(k) every frame with k going 0 to 1, and returns a

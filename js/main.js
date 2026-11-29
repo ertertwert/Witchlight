@@ -83,6 +83,8 @@ canvas.addEventListener('dblclick', e => { pointerTo(e); Input.doubleClick = tru
 canvas.addEventListener('contextmenu', e => e.preventDefault());      // right click is ours: it opens the pack, and item menus inside it
 canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse'){ Input.x = -1; Input.y = -1; } });
 addEventListener('keydown', e => {
+  /* Ctrl+S (Cmd+S on a Mac) quick saves instead of the browser's "save page" */
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's'){ e.preventDefault(); if (!e.repeat) Input.keys.push('QuickSave'); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const typingName = App.screen === 'creation' && Creation.step === 0;        // letters belong to the name box there
   if (!typingName && !e.repeat){
@@ -91,7 +93,7 @@ addEventListener('keydown', e => {
   }
   firstGesture();
   Input.keys.push(e.key);
-  if (e.key === ' ' || e.key === 'Backspace') e.preventDefault();
+  if (e.key === ' ' || e.key === 'Backspace' || e.key.startsWith('Arrow')) e.preventDefault();
 });
 
 const HOTKEYS = { c:'sheet', i:'pack', j:'journal', k:'craft' };
@@ -106,6 +108,7 @@ function frameLoop(now){
   /* Esc first backs out of a spell being aimed; otherwise it closes the open panel, or opens the options. */
   const aiming = App.screen === 'play' && world && (world.casting !== null || world.spellMenu);
   if (App.overlay){ Input.blocked = true; Input.click = false; }
+  if (inGame && Input.keys.includes('QuickSave')) quickSave();          // save.js
   Screens[App.screen](dt);
   if (App.overlay){
     Input.blocked = false; Input.click = click;
@@ -120,7 +123,7 @@ function frameLoop(now){
   /* C opens the character sheet, I the pack, J the journal and K crafting; the same key closes it again. */
   if (inGame) for (const key of Input.keys){
     const panel = HOTKEYS[key.toLowerCase()];
-    if (panel && !['loot', 'options', 'levelup', 'talk', 'shop'].includes(wasOpen)) App.overlay = wasOpen === panel ? null : panel;
+    if (panel && !['loot', 'options', 'levelup', 'talk', 'shop', 'saves'].includes(wasOpen)) App.overlay = wasOpen === panel ? null : panel;
     if (key.toLowerCase() === 'l' && !wasOpen && world.mode === 'explore' && !world.result && !WorldMap.event) openLevelUp();
   }
   if (View.toast && performance.now() < View.toastUntil){

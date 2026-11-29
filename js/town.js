@@ -13,7 +13,10 @@ const VALUES = {
   hat:8, hood:8, goggles:25, potHelm:30,
   rounds:2, cells:25, bandage:10, toolRoll:30, lockpicks:30,
   sabre:110, carbine:170,
-  jerkin:75, salve:22, tonic:35, scrap:6, rags:3, ashbloom:8, hide:7, glass:20
+  jerkin:75, salve:22, tonic:35, scrap:6, rags:3, ashbloom:8, hide:7, glass:20,
+  hatchet:30, maul:120, scattergun:150, arcLance:400, kingsBlade:350, fireFlask:14,
+  platedJerkin:130, reaverMail:120, foundryPlate:320, saltCloak:160,
+  houndHood:25, reaverHelm:60, wardedHood:90, crown:300, tea:14, tar:8
 };
 for (const table of [WEAPONS, ARMOURS, HEADS, STACKS]) for (const id in table) table[id].value = VALUES[id] || 0;
 
@@ -91,7 +94,7 @@ function sleepAtInn(w){
           show() hides the option when it returns false; then:'name' jumps to a line after run.
           Quests are offered and paid with questOptions() and acceptOption() from quests.js.
           A line with no options gets a single BACK option. */
-const HIRE_COST = 80;              // (guess) coin to hire a sellsword
+const HIRE_COST = 80, EMBER_COST = 120;      // (guess) coin to hire a sellsword, and a cinder-singer
 const SPEECH_FOR_BONUS = 45;      // (guess) Speech needed to talk Jory into paying more
 const PEOPLE = {
   osk:{ name:'WARDEN OSK', role:'GATE WARDEN', look:{ armour:'plate', head:'helm', weapon:'rifle', skin:1, hair:4 },
@@ -111,7 +114,7 @@ const PEOPLE = {
   tilda:{ name:'TILDA VANE', role:'TRADER', look:{ armour:'coat', head:'hat', weapon:'none', skin:0, hair:1 },
     stock:() => [makeWeapon('revolver'), makeWeapon('knife'), makeWeapon('throwKnife', 0, 4), makeArmour('leathers'), makeArmour('plate'), makeHead('goggles'), makeHead('potHelm'),
                  makeStack('rounds', 40), makeStack('cells', 3), makeStack('bandage', 6), makeStack('lockpicks', 1),
-                 makeStack('toolRoll', 1), makeStack('scrap', 6), makeStack('rags', 6), makeStack('ashbloom', 2)],
+                 makeStack('toolRoll', 1), makeStack('scrap', 6), makeStack('rags', 6), makeStack('ashbloom', 2), makeWeapon('hatchet'), makeStack('tea', 2)],
     lines:{
       start:{ text:'EVERYTHING ON THIS TABLE WAS DUG UP, TRADED FOR OR LEFT BEHIND BY SOMEONE WHO NO LONGER NEEDS IT. LOOK ALL YOU LIKE.',
         options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'HOW ARE YOUR PRICES SET?', to:'prices' }, { label:'GOODBYE.', leave:true }] },
@@ -170,11 +173,17 @@ const PEOPLE = {
     } },
   /* ----- Cinderford ----- */
   vessa:{ name:'HARROW VESSA', role:'GUNSMITH', look:{ armour:'leathers', head:'goggles', weapon:'none', skin:2, hair:0 },
-    stock:() => [makeWeapon('rifle'), makeWeapon('arcPistol'), makeWeapon('club'), makeArmour('coat'), makeArmour('plate'), makeHead('hat'),
+    stock:() => [makeWeapon('rifle'), makeWeapon('scattergun'), makeWeapon('arcPistol'), makeWeapon('club'), makeArmour('coat'), makeArmour('plate'), makeHead('hat'),
                  makeStack('rounds', 60), makeStack('cells', 5), makeStack('scrap', 8), makeStack('bandage', 4)],
     lines:{
       start:{ text:'IF IT THROWS LEAD OR LIGHTNING, I MADE IT, FIXED IT OR CONDEMNED IT. WHAT DO YOU NEED?',
-        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'WHAT IS CINDERFORD?', to:'town' }, { label:'GOODBYE.', leave:true }] },
+        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'WHAT IS CINDERFORD?', to:'town' },
+          ...questOptions('heart', { ask:'YOU LOOK LIKE YOU WANT SOMETHING.', offer:'heart', report:'ABOUT THE FOUNDRY HEART.',
+            waiting:'NO HEART YET? BOTTOM FLOOR. FOLLOW THE HAMMERING. TRY NOT TO BE UNDER IT.',
+            thanks:'STILL WARM. STILL TURNING. I HAVE WAITED TWENTY YEARS TO SEE HOW THEY DID THIS. TAKE THE PLATE, I FORGED IT FOR WHOEVER CAME BACK.' }),
+          { label:'GOODBYE.', leave:true }] },
+      heart:{ text:'EAST OF HERE THE HILL ATE AN OLD-WORLD FOUNDRY. SOMETHING DOWN THERE STILL WORKS THE FURNACE, WHICH MEANS THE FURNACE HEART STILL RUNS. BRING IT TO ME. A HUNDRED COIN, AND THE BEST PLATE I HAVE EVER MADE.',
+        options:[acceptOption('heart', 'I WILL GO DOWN.', 'THREE FLOORS, THE OLD PLANS SAY. THE STAIRS ARE IN THE FAR CORNERS. BRING CELLS, BANDAGES AND A FRIEND.'), { label:'NOT NOW.', to:'start' }] },
       town:{ text:'A FORGE WITH A TOWN STUCK TO IT. THE RIVER LEFT, THE COAL DID NOT. EVERYTHING WITH AN EDGE BETWEEN HERE AND LASTLIGHT STARTED ON OUR ANVILS.' }
     } },
   halda:{ name:'REEVE HALDA', role:'REEVE OF CINDERFORD', look:{ armour:'coat', head:'none', weapon:'revolver', skin:1, hair:3 },
@@ -218,6 +227,71 @@ const PEOPLE = {
         options:[{ label:'SHOW ME YOUR SALVES.', shop:true }, { label:'TELL ME A STORY.', to:'story' }, { label:'GOODBYE.', leave:true }] },
       story:{ text:'FAR EAST OF HERE, NORTH OF WHERE THE REAVERS CAMP, STANDS A BLACK STONE THAT LISTENS. PUT YOUR EAR TO IT AND YOU COME AWAY KNOWING MORE THAN YOU DID, AND A LITTLE SICKER. I HAVE MARKED WHERE. I WAS YOUNG ONCE, AND CURIOUS.',
         enter(){ Game.known.stone = true; } }
+    } },
+  /* ----- Saltmouth ----- */
+  brine:{ name:'MOTHER BRINE', role:'SALT-WIFE', look:{ armour:'coat', head:'hat', weapon:'none', skin:2, hair:3 },
+    stock:() => [makeWeapon('hatchet'), makeWeapon('throwKnife', 0, 6), makeWeapon('fireFlask', 0, 3), makeArmour('saltCloak'),
+                 makeStack('tea', 4), makeStack('salve', 3), makeStack('tonic', 2), makeStack('bandage', 6), makeStack('rounds', 40), makeStack('cells', 3),
+                 makeStack('tar', 5), makeStack('rags', 6), makeStack('ashbloom', 4), makeStack('lockpicks', 1)],
+    lines:{
+      start:{ text:'SALT KEEPS FISH, MEAT AND SECRETS. I SELL TWO OF THE THREE. WHAT DO YOU WANT, ROAD-WALKER?',
+        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'WHAT IS OUT ON THE FLATS?', to:'flats' },
+          ...questOptions('sack', { ask:'NEED ANYTHING FETCHED?', offer:'sack', report:'ABOUT THE GLASS.',
+            waiting:'FIVE SHARDS, I SAID. THE GLASSFIELD IS FULL OF IT, AND OF THINGS THAT WOULD RATHER KEEP IT.',
+            thanks:'LISTEN TO THAT HUM. NOW WATCH: TAR, A RAG, AND A LITTLE PATIENCE. THAT IS A FIRE FLASK. THESE ARE YOURS.' }),
+          { label:'GOODBYE.', leave:true }] },
+      flats:{ text:'GLASS THAT WALKS. THEY COME OFF THE GLASSFIELD IN THE EAST WHEN THE WIND IS RIGHT. AND SOUTH-EAST THERE IS A BELL NOBODY HUNG, WITH A ROPE NOBODY TIED. I WOULD NOT.' },
+      sack:{ text:'I PACK MY FLASKS IN GROUND GLASS, AND MY SACK IS EMPTY. BRING ME FIVE SHARDS OF BARROW GLASS AND I WILL SHOW YOU HOW A FIRE FLASK IS MADE.',
+        options:[acceptOption('sack', 'FIVE SHARDS. DONE.', 'EAST ALONG THE SHORE ROAD, THEN ON ACROSS THE FLATS. I HAVE MARKED IT.'), { label:'NOT NOW.', to:'start' }] }
+    } },
+  vale:{ name:'CAPTAIN ORRIN VALE', role:'SHORE WATCH', look:{ armour:'plate', head:'hat', weapon:'rifle', skin:0, hair:3 },
+    lines:{
+      start:{ text:'SALTMOUTH HAS TWELVE RIFLES AND TWO PROBLEMS TOO BIG FOR THEM. YOU HAVE THE LOOK OF SOMEONE WHO GOES LOOKING FOR THAT KIND.',
+        options:[
+          ...questOptions('king', { ask:'WHAT WALKS IN THE WEST?', offer:'king', report:'ABOUT THE HOLLOW KING.',
+            waiting:'HE STILL SITS HIS THRONE. I WOULD KNOW. THE DEAD STILL COME OUT OF THOSE WOODS.',
+            thanks:'THE WOODS WENT QUIET THREE NIGHTS AGO. SO IT WAS YOU. THE WATCH PAYS WHAT IT OWES, AND THIS CLOAK WAS MY MOTHER\'S.' }),
+          ...questOptions('chief', { ask:'AND THE OTHER PROBLEM?', offer:'chief', report:'ABOUT THE REAVER CHIEF.',
+            waiting:'THE CHIEF IS STILL BREATHING. THE HOLD, NORTH-EAST OF CINDERFORD. IT WILL NOT BE EMPTY.',
+            thanks:'THEN THE REAVERS ARE A RABBLE AGAIN, AND RABBLE WE CAN SHOOT. WELL DONE.' }),
+          { label:'GOODBYE.', leave:true }] },
+      king:{ text:'WEST ALONG THE FLATS THERE IS A BARROW IN THE DEAD WOODS. A KING WAS BURIED THERE BEFORE THE BURNING. HE GOT UP. HIS DEAD WALK OUR SHORE AT NIGHT. GO DOWN, THREE FLOORS, AND END HIM. TWO HUNDRED COIN.',
+        options:[acceptOption('king', 'I WILL END HIM.', 'FIRE DOES LITTLE TO THEM. IRON DOES MORE. TAKE TONICS: THE GROUND AROUND THE BARROW IS SICK.'), { label:'NOT NOW.', to:'start' }] },
+      chief:{ text:'THE REAVERS ON EVERY ROAD ANSWER TO ONE CHIEF, IN A HOLD NORTH-EAST OF CINDERFORD. HALDA SCATTERS THEIR CAMPS AND THEY COME BACK. KILL THE CHIEF AND THEY WILL NOT. A HUNDRED AND SIXTY COIN.',
+        options:[acceptOption('chief', 'I WILL TAKE THE HEAD.', 'THE CHIEF SHOOTS FROM BEHIND THE BRUTES. DO NOT FIGHT THEM IN THE GATE.'), { label:'NOT NOW.', to:'start' }] }
+    } },
+  hob:{ name:'HOB', role:'KEEPER OF THE DRY DOCK', look:{ armour:'clothes', head:'hood', weapon:'none', skin:1, hair:0 },
+    lines:{
+      start:{ text:'THE DRY DOCK. IT WAS A BOAT ONCE. NOW IT HAS BEDS IN IT, AND A POT, AND ME. I SET BONES AND I KNOW A LITTLE BLIGHT-DRAWING.',
+        options:[
+          { label:'A BED FOR THE NIGHT.', cost:() => INN_COST,
+            run(w){ sleepAtInn(w); return 'YOU SLEPT LIKE BALLAST. ' + CAMP_HOURS + ' HOURS.'; } },
+          { label:'TEND MY WOUNDS.', cost:healCost, off:ch => ch.hp >= ch.maxHp ? 'NOT HURT' : null,
+            run(w){ const ch = w.hero; payCoin(ch, -healCost(ch)); ch.hp = ch.maxHp; return 'SALT IN IT FIRST. YES, IT STINGS. THAT IS HOW YOU KNOW.'; } },
+          { label:'DRAW OUT SOME BLIGHT.', cost:() => BLIGHT_CURE_COST, off:ch => ch.blight ? null : 'NO BLIGHT',
+            run(w){ const ch = w.hero; payCoin(ch, -BLIGHT_CURE_COST); addBlight(ch, -1); return ch.blight ? 'ONE THREAD OUT. MORE IN THERE YET.' : 'CLEAN AS A GUTTED FISH.'; } },
+          { label:'GOODBYE.', leave:true }] }
+    } },
+  sul:{ name:'IRONHAND SUL', role:'ARMOURER', look:{ armour:'leathers', head:'none', weapon:'club', skin:1, hair:4 },
+    stock:() => [makeArmour('leathers'), makeArmour('plate'), makeArmour('reaverMail'), makeHead('potHelm'), makeHead('houndHood'), makeHead('reaverHelm'),
+                 makeWeapon('maul'), makeWeapon('hatchet'), makeStack('scrap', 8), makeStack('toolRoll', 1)],
+    lines:{
+      start:{ text:'IF IT STOPS A BLADE, I MAKE IT. IF IT STOPS TWO, I CHARGE DOUBLE.',
+        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true },
+          ...questOptions('tar', { ask:'DO YOU NEED ANYTHING?', offer:'tar', report:'ABOUT THE TAR.',
+            waiting:'FOUR LUMPS OF MERE TAR. THE WORKS BY THE BLACK MERE HAS DRUMS OF IT, AND IRON DOGS SITTING ON THEM.',
+            thanks:'GOOD AND BLACK. HERE IS YOUR COIN. AND LOOK HERE: HIDE, PLATES, TAR IN THE SEAMS. THAT IS A PLATED JERKIN. NOW YOU CAN MAKE ONE.' }),
+          { label:'GOODBYE.', leave:true }] },
+      tar:{ text:'I PROOF MY SEAMS WITH MERE TAR AND THE CARTER WHO BROUGHT IT WAS EATEN. FOUR LUMPS FROM THE TAR WORKS, NORTH-EAST OF HERE. SIXTY COIN, AND I WILL TEACH YOU A JERKIN WORTH WEARING.',
+        options:[acceptOption('tar', 'I WILL FETCH IT.', 'MIND THE HOUNDS THERE. THEY ARE MADE OF THE SAME STUFF AS MY ANVIL.'), { label:'NOT NOW.', to:'start' }] }
+    } },
+  ember:{ name:COMPANIONS.ember.name, role:COMPANIONS.ember.role, look:COMPANIONS.ember.look,
+    lines:{
+      start:{ text:'I SING TO WHAT IS LEFT OF THE FIRE, AND IT ANSWERS. ' + EMBER_COST + ' COIN BUYS MY VOICE FOR YOUR ROAD. THE FIRE GETS NOTHING. IT HAS HAD ENOUGH.',
+        options:[
+          { label:'SING FOR ME, THEN.', cost:() => EMBER_COST, off:recruitBlocker, leave:true, run(w){ payCoin(w.hero, -EMBER_COST); recruit(w, Talk.npc); } },
+          { label:'HOW DO YOU FIGHT?', to:'fight' }, { label:'GOODBYE.', leave:true }] },
+      fight:{ text:'FROM A DISTANCE, WITH FLAME. IT BURNS THE LIVING WELL AND THE ALREADY-BURNED BADLY. KEEP THE DEAD OFF ME AND I WILL KEEP THE LIVING OFF YOU.' }
     } },
   pip:{ name:'PIP', role:'LAMPLIGHTER', look:{ armour:'clothes', head:'goggles', weapon:'none', skin:0, hair:2 },
     lines:{

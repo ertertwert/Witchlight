@@ -7,18 +7,23 @@
 /* Fighting numbers work like an enemy's: one attack with a fixed skill.
    For each of YOUR levels after the first they gain hpPerLevel health, 2 skill
    and 1 Evasion, and +1 damage every second level. (guess)
-   home: where they stand in Lastlight when not travelling with you. */
+   home: the town they go back to when not travelling with you. */
 const COMPANIONS = {
-  kestrel:{ name:'KESTREL DUNN', role:'SELLSWORD', hp:42, hpPerLevel:4, ap:8, evasion:10, armour:{ physical:4, burn:1 }, ward:0,
+  kestrel:{ name:'KESTREL DUNN', role:'SELLSWORD', home:'lastlight', hp:42, hpPerLevel:4, ap:8, evasion:10, armour:{ physical:4, burn:1 }, ward:0,
     AGI:6, PER:5, LCK:4,
     attack:{ name:'IRON CLUB', skill:65, ap:4, dmg:[7,13], type:'physical', acc:10, crit:5, range:1 },
     look:{ armour:'plate', head:'none', weapon:'club', skin:2, hair:1 },
     banter:'STILL BREATHING, BOTH OF US. THAT IS THE WHOLE JOB.' },
-  marrow:{ name:'MARROW', role:'HOUND TRACKER', hp:30, hpPerLevel:3, ap:8, evasion:14, armour:{ physical:2, burn:1 }, ward:5,
+  marrow:{ name:'MARROW', role:'HOUND TRACKER', home:'lastlight', hp:30, hpPerLevel:3, ap:8, evasion:14, armour:{ physical:2, burn:1 }, ward:5,
     AGI:7, PER:8, LCK:5,
     attack:{ name:'LONG RIFLE', skill:70, ap:5, dmg:[10,16], type:'physical', acc:20, crit:8, range:10 },
     look:{ armour:'leathers', head:'hood', weapon:'rifle', skin:0, hair:4 },
-    banter:'QUIET. NO, IT IS NOTHING. KEEP WALKING.' }
+    banter:'QUIET. NO, IT IS NOTHING. KEEP WALKING.' },
+  ember:{ name:'EMBER VOSS', role:'CINDER-SINGER', home:'saltmouth', hp:28, hpPerLevel:3, ap:8, evasion:12, armour:{ physical:1, burn:4 }, ward:25,
+    AGI:6, PER:7, LCK:6,
+    attack:{ name:'CINDER SONG', skill:68, ap:4, dmg:[9,15], type:'burn', acc:15, crit:6, range:7 },
+    look:{ armour:'coat', head:'none', weapon:'none', skin:2, hair:1 },
+    banter:'DO YOU HEAR IT? THE GROUND HERE IS STILL WARM. IT REMEMBERS BURNING.' }
 };
 
 /* ---------- joining and leaving ---------- */
@@ -58,10 +63,10 @@ function recruit(w, npc){
 /* Send a companion home. They can be asked to join again. */
 function dismiss(w, ally){
   Game.party.splice(Game.party.indexOf(ally), 1);
-  const town = Game.areas.lastlight;
+  const town = Game.areas[ally.def.home];
   if (town){ const home = town.homes[ally.id]; town.npcs.push(newNpc(ally.id, home.i, home.j)); refreshActors(town); }
   refreshActors(w);
-  say(w, ally.name + ' HEADS BACK TO LASTLIGHT.', 'c4');
+  say(w, ally.name + ' HEADS BACK TO ' + AREAS[ally.def.home].name + '.', 'c4');
 }
 /* Rebuild the list of everyone standing in an area. */
 function refreshActors(w){
@@ -129,7 +134,7 @@ async function allyTurn(w, a){
       const chance = hitChance({ skill:a.skill, acc:atk.acc, evasion:evasionOf(target), dist:tileDist(a, target), range:atk.range, cover: ranged && hasCover(w, a, target) }) || 5;
       const r = resolveAttack({ chance, dmg:atk.dmg, type:atk.type, bonus:a.damageBonus, critChance:atk.crit }, target);
       face(a, target);
-      await animateBlow(w, a, target, !ranged, 'w');
+      await animateBlow(w, a, target, !ranged, atk.type === 'burn' ? 'm3' : 'w');
       reportBlow(w, a, target, r, 'THE ' + atk.name);
       checkEnd(w);
       await wait(180);
@@ -153,7 +158,7 @@ const COMPANION_LINES = {
           return 'THAT WILL HOLD.'; } },
       { label:'WE SHOULD PART WAYS.', to:'part' }, { label:'NEVER MIND.', leave:true }] },
   part:{ text:'IF THAT IS HOW YOU WANT IT. YOU KNOW WHERE TO FIND ME.',
-    options:[{ label:'GO HOME TO LASTLIGHT.', leave:true, run(w){ dismiss(w, Talk.npc); } }, { label:'NO, STAY WITH ME.', to:'start' }] }
+    options:[{ label:'GO HOME.', leave:true, run(w){ dismiss(w, Talk.npc); } }, { label:'NO, STAY WITH ME.', to:'start' }] }
 };
 
 /* A small list of the party's health, drawn in the corner of the screen. */

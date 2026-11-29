@@ -19,6 +19,8 @@ const TEX = {
   glowcap:()=>'m3',
   cave:(u,w,X,Y,edge)=>{ const n=hash(X>>1,Y,40), m=hash(X,Y,41);
     if (edge&&(X&1)) return 'a1'; if (m<.012) return 'm1'; if (n<.14) return 'a1'; if (n>.93) return 'c1'; return 'a2'; },
+  salt:(u,w,X,Y,edge)=>{ const n=hash(X>>1,Y,44), m=hash(X,Y,45);
+    if (edge&&(X&1)) return 'c3'; if (m<.015) return 'c2'; if (n<.12) return 'c3'; if (n>.9) return 'w'; return 'c4'; },
   metal:(u,w,X,Y)=>{ const n=hash(X>>1,Y,42);
     if (Math.abs(u)>.46||Math.abs(w)>.46) return 'a1'; if (Math.abs(u)<.03) return 'c1';
     if (n<.05) return 'r2'; if (n>.95) return 'c3'; return 'c2'; }
@@ -256,9 +258,15 @@ const HOUND = [
 "....kaAk.......kaAk.....",
 "....kaak.......kaak.....",
 "....kkkk.......kkkk....."];
-/* tint: the blight hound, the same beast soaked in witchlight. */
-const houndSprite = (frame = 0, tint = false) => bake('hound' + frame + (tint ? 'b' : ''), 26, 16, 12, 13, 0, 0, () => {
-  sprite(HOUND, tint ? {k:'k',A:'m1',a:'u3',E:'m3',h:'m2',w:'m3'} : {k:'k',A:'c2',a:'c1',E:'h3',h:'h2',w:'w'}, -12, -13);
+/* The same beast in other colours: soaked in witchlight, built of rusted iron, or grown from glass. */
+const HOUND_TINTS = {
+  ash:   {k:'k',A:'c2',a:'c1',E:'h3',h:'h2',w:'w'},
+  blight:{k:'k',A:'m1',a:'u3',E:'m3',h:'m2',w:'m3'},
+  rust:  {k:'k',A:'r3',a:'r1',E:'m2',h:'c3',w:'c4'},
+  glass: {k:'k',A:'m3',a:'m2',E:'h3',h:'w',w:'w'}
+};
+const houndSprite = (frame = 0, tint = 'ash') => bake('hound' + frame + (tint || 'ash'), 26, 16, 12, 13, 0, 0, () => {
+  sprite(HOUND, HOUND_TINTS[tint || 'ash'], -12, -13);
   if (frame === 1) liftLeg(4, 5, 10, 13);
   if (frame === 2) liftLeg(14, 6, 10, 13);
 });
@@ -268,6 +276,22 @@ const shadowSprite = () => bake('shadow', 20, 10, 10, 5, 0, 0, () => drawShadow(
 function drawExit(cx, cy){
   drawTileRing(cx, cy, 'b3');
   for (const dx of [-5, 0, 5]){ px(cx + dx, cy - 1, 'b3'); px(cx + dx - 1, cy, 'b3'); px(cx + dx + 1, cy, 'b3'); px(cx + dx, cy, 'w'); }
+}
+
+/* Stairs between the floors of a deep place. Down: a dark opening with steps sinking into it.
+   Up: three stone steps climbing. Both carry a brass ring, like the road exits. */
+function drawStairsDown(cx, cy){
+  block(cx, cy, 14, 0, () => 'k', null, null);
+  for (let s = 0; s < 4; s++) rect(cx - 9 + s * 2, cy - 4 + s * 2, 11 - s * 2, 1, ['c4','c3','c2','c1'][s]);     // steps going down into the dark
+  drawTileRing(cx, cy, 'b3');
+  for (let n = 0; n < 3; n++){ px(cx - 2 + n, cy - 14 + n, 'b3'); px(cx + 2 - n, cy - 14 + n, 'b3'); }           // a brass arrow pointing down
+}
+function drawStairsUp(cx, cy){
+  drawTileRing(cx, cy, 'b3');
+  block(cx + 5, cy + 2, 6, 3, TEX.cap, plain('c3','c2'), plain('c2','c1'));
+  block(cx, cy, 6, 7, TEX.cap, plain('c3','c2'), plain('c2','c1'));
+  block(cx - 5, cy - 2, 6, 11, TEX.cap, plain('c3','c2'), plain('c2','c1'));
+  for (let n = 0; n < 3; n++){ px(cx - 5 - n, cy - 22 + n, 'b3'); px(cx - 5 + n, cy - 22 + n, 'b3'); }           // a brass arrow pointing up
 }
 
 /* ---------- lootable containers ---------- */
@@ -353,7 +377,9 @@ const ITEM_ICONS = {
   clothes:['body',{a:'c3',b:'c2',c:'c3'}], leathers:['body',{a:'l3',b:'l2',c:'b2'}], plate:['body',{a:'c4',b:'c2',c:'c3'}], coat:['body',{a:'h2',b:'h1',c:'m2'}],
   hat:['head',{a:'l3',b:'l2',c:'b2'}], hood:['head',{a:'l2',b:'l1',c:'l1'}], goggles:['head',{a:'b2',b:'b1',c:'m2'}], helm:['head',{a:'c4',b:'c3',c:'c2'}],
   bandage:['bandage',{a:'w',b:'h2'}], ammo:['ammo',{a:'c4',c:'b2'}], cell:['cell',{a:'c2',c:'c4',m:'m2'}],
-  pouch:['pouch',{a:'l3',b:'l2',c:'b2'}], coin:['coin',{a:'b3',b:'b1',c:'b2'}]
+  pouch:['pouch',{a:'l3',b:'l2',c:'b2'}], coin:['coin',{a:'b3',b:'b1',c:'b2'}],
+  hatchet:['club',{a:'c4',b:'c3',c:'l3'}], maul:['club',{a:'a3',b:'a1',c:'b2'}], lance:['rifle',{a:'m3',b:'m2',c:'c3'}], blade:['knife',{a:'m3',c:'b3'}],
+  flask:['jar',{a:'c4',b:'h3',c:'l3'}], tea:['jar',{a:'c4',b:'v1',c:'l3'}], tar:['lump',{a:'a2',b:'k'}], heart:['cell',{a:'r2',c:'r4',m:'h3'}], crown:['head',{a:'b3',b:'b2',c:'m2'}]
 };
 function itemIcon(item, x, y){
   const entry = ITEM_ICONS[itemDef(item).icon];

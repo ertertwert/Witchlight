@@ -151,25 +151,26 @@ const Overlays = {
     if (uiButton(280, 181, 44, 'LATER')) App.overlay = null;
   },
   options(){
-    dim(); frame(72, 14, 240, 180, 'u1');
-    text('OPTIONS', 82, 22, 'b3'); textRight('ESC', 302, 22, 'c3');
-    text('LIGHT', 82, 40, 'w');
+    dim(); frame(72, 6, 240, 200, 'u1');
+    text('OPTIONS', 82, 13, 'b3'); textRight('ESC', 302, 13, 'c3');
+    const onOff = (label, y, value, set) => {
+      text(label, 82, y + 4, 'w');
+      [['OFF',false],['ON',true]].forEach(([name, v], n) => { if (uiButton(150 + n*50, y, 46, name, { hot: value === v })) set(v); });
+    };
+    text('LIGHT', 82, 28, 'w');
     [['AUTO','auto'],['DAY','day'],['NIGHT','night']].forEach(([label, v], n) => {
-      if (uiButton(150 + n*50, 36, 46, label, { hot: Settings.light === v })){ Settings.light = v; saveSettings(); }
+      if (uiButton(150 + n*50, 24, 46, label, { hot: Settings.light === v })){ Settings.light = v; saveSettings(); }
     });
-    wrap('AUTO FOLLOWS THE GAME CLOCK: DAY COLOURS UNTIL 19:00, THEN WITCHLIGHT.', 54).forEach((l, n) => text(l, 82, 54 + n*7, 'c3'));
-    text('SPELL BLIGHT', 82, 80, 'w');
-    [['OFF',false],['ON',true]].forEach(([label, v], n) => {
-      if (uiButton(150 + n*50, 76, 46, label, { hot: Settings.spellBlight === v })){ Settings.spellBlight = v; saveSettings(); }
-    });
-    wrap('HARDER. EVERY SPELL LEAVES BLIGHT IN THE CASTER, AND EACH ' + BLIGHT_PER_HP + ' BLIGHT COSTS 1 MAX HEALTH.', 54).forEach((l, n) => text(l, 82, 94 + n*7, 'c3'));
-    text('FULLSCREEN', 82, 120, 'w');
-    [['OFF',false],['ON',true]].forEach(([label, v], n) => {
-      if (uiButton(150 + n*50, 116, 46, label, { hot: isFullscreen() === v })) setFullscreen(v);       // main.js
-    });
-    text('SCREEN SIZE', 82, 138, 'w');
-    if (uiButton(150, 134, 146, sizeLabel())) nextSize();
-    wrap('F TOGGLES FULLSCREEN AND V CHANGES THE SIZE AT ANY TIME. WHOLE-NUMBER SIZES KEEP THE PIXELS CRISP.', 54).forEach((l, n) => text(l, 82, 152 + n*7, 'c3'));
-    if (uiButton(260, 174, 44, 'CLOSE')) App.overlay = null;
+    wrap('AUTO FOLLOWS THE GAME CLOCK: DAY COLOURS UNTIL 19:00, THEN WITCHLIGHT.', 54).forEach((l, n) => text(l, 82, 40 + n*7, 'c3'));
+    onOff('SPELL BLIGHT', 58, Settings.spellBlight, v => { Settings.spellBlight = v; saveSettings(); });
+    wrap('HARDER. EVERY SPELL LEAVES BLIGHT IN THE CASTER, AND EACH ' + BLIGHT_PER_HP + ' BLIGHT COSTS 1 MAX HEALTH.', 54).forEach((l, n) => text(l, 82, 74 + n*7, 'c3'));
+    onOff('PERMADEATH', 92, Settings.permadeath, v => { Settings.permadeath = v; saveSettings(); });
+    text('HARDER. DYING ERASES THE SAVE SLOT YOU ARE PLAYING.', 82, 108, 'c3');
+    onOff('FULLSCREEN', 120, isFullscreen(), v => setFullscreen(v));       // main.js
+    text('SCREEN SIZE', 82, 140, 'w');
+    if (uiButton(150, 136, 146, sizeLabel())) nextSize();
+    wrap('F TOGGLES FULLSCREEN AND V CHANGES THE SIZE AT ANY TIME. WHOLE-NUMBER SIZES KEEP THE PIXELS CRISP.', 54).forEach((l, n) => text(l, 82, 153 + n*7, 'c3'));
+    if (uiButton(82, 186, 80, 'SAVE / LOAD', { hint:'SAVED GAMES. CTRL+S QUICK SAVES.' })) openSaves();       // save.js
+    if (uiButton(260, 186, 44, 'CLOSE')) App.overlay = null;
   }
 };

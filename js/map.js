@@ -156,7 +156,7 @@ lastlight:{ id:'lastlight', name:'LASTLIGHT', town:true,
 ".............."],
   people:{ G:'osk', T:'tilda', B:'ashlock', I:'jory', P:'pip', K:'kestrel', M:'marrow' }}
 };
-const GROUND_TYPES = { '.':'dirt', '=':'road', 'f':'floor', 'c':'cave', 'v':'metal' };
+const GROUND_TYPES = { '.':'dirt', '=':'road', 'f':'floor', 'c':'cave', 'v':'metal', 'n':'salt' };
 /* solid: cannot be walked through. sight: blocks line of sight.
    cover: waist-high, gives -20 to shots at someone standing behind it. */
 const OBJECT_TYPES = {
@@ -176,7 +176,9 @@ const OBJECT_TYPES = {
   'd':{ solid:true, cover:true,  draw:drawConsole, shadow:true },
   'q':{ solid:true, cover:true,  draw:drawCoffin },
   'l':{ solid:true, draw:drawLamp, glow:true },
-  'X':{ exit:true, draw:drawExit }
+  'X':{ exit:true, draw:drawExit },
+  '>':{ stairs:true, draw:drawStairsDown },      // stairs: see area.stairs in depths.js
+  '<':{ stairs:true, draw:drawStairsUp }
 };
 
 /* Tile (i, j) to pixels, relative to the map's top corner. */

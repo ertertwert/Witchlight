@@ -41,11 +41,45 @@ const QUESTS = {
                                                 : 'FIND BARROW GLASS AT THE GLASS BARROW: ' + stackCount(ch, 'glass') + ' OF 2.',
     ready:(q, ch) => stackCount(ch, 'glass') >= 2,
     take:{ glass:2 },
-    reward:{ xp:80, items:() => [makeStack('tonic', 2)], recipe:'tonic' } }
+    reward:{ xp:80, items:() => [makeStack('tonic', 2)], recipe:'tonic' } },
+  /* ----- the far ends of the Reach ----- */
+  heart:{ name:'THE FOUNDRY HEART', giver:'HARROW VESSA',
+    start(){ Game.known.foundry = true; },
+    goal:(q, ch) => stackCount(ch, 'heart') ? 'BRING THE FOUNDRY HEART TO HARROW VESSA IN CINDERFORD.'
+                                            : 'TAKE THE HEART FROM THE BOTTOM OF THE SUNKEN FOUNDRY, AT THE END OF THE ROAD EAST OF CINDERFORD. THREE FLOORS DOWN, AND GUARDED.',
+    ready:(q, ch) => stackCount(ch, 'heart') > 0,
+    take:{ heart:1 },
+    reward:{ coin:100, xp:350, items:() => [makeArmour('foundryPlate')] } },
+  king:{ name:'THE KING BELOW', giver:'CAPTAIN VALE',
+    start(){ Game.known.kingbarrow = true; },
+    goal:() => Game.kills.hollowKing ? 'RETURN TO CAPTAIN VALE IN SALTMOUTH.'
+                                     : 'DESTROY THE HOLLOW KING ON THE LOWEST FLOOR OF HIS BARROW, IN THE DEAD WOODS FAR WEST OF SALTMOUTH.',
+    ready:() => !!Game.kills.hollowKing,
+    reward:{ coin:200, xp:400, items:() => [makeArmour('saltCloak')] } },
+  chief:{ name:'THE HEAD OF THE SNAKE', giver:'CAPTAIN VALE',
+    start(){ Game.known.hold = true; },
+    goal:() => Game.kills.reaverChief ? 'RETURN TO CAPTAIN VALE IN SALTMOUTH.'
+                                      : 'KILL THE REAVER CHIEF IN THE REAVER HOLD, WHERE THE ROAD NORTH-EAST OF CINDERFORD ENDS.',
+    ready:() => !!Game.kills.reaverChief,
+    reward:{ coin:160, xp:300, items:() => [makeStack('rounds', 30)] } },
+  sack:{ name:'A SACK OF GLASS', giver:'MOTHER BRINE', need:5,
+    start(){ Game.known.glassfield = true; },
+    goal:(q, ch) => stackCount(ch, 'glass') >= 5 ? 'BRING THE BARROW GLASS TO MOTHER BRINE IN SALTMOUTH.'
+                                                : 'GATHER BARROW GLASS. THE GLASSFIELD, FAR EAST OF SALTMOUTH, IS FULL OF IT: ' + stackCount(ch, 'glass') + ' OF 5.',
+    ready:(q, ch) => stackCount(ch, 'glass') >= 5,
+    take:{ glass:5 },
+    reward:{ xp:120, items:() => [makeWeapon('fireFlask', 0, 4)], recipe:'flask' } },
+  tar:{ name:'BLACK WORK', giver:'IRONHAND SUL', need:4,
+    start(){ Game.known.tarworks = true; },
+    goal:(q, ch) => stackCount(ch, 'tar') >= 4 ? 'BRING THE MERE TAR TO IRONHAND SUL IN SALTMOUTH.'
+                                              : 'FETCH MERE TAR FROM THE TAR WORKS, NORTH-EAST OF SALTMOUTH BY THE BLACK MERE: ' + stackCount(ch, 'tar') + ' OF 4.',
+    ready:(q, ch) => stackCount(ch, 'tar') >= 4,
+    take:{ tar:4 },
+    reward:{ coin:60, xp:120, recipe:'platedJerkin' } }
 };
 
 /* ---------- rules ---------- */
-const reaversKilled = () => (Game.kills.reaver || 0) + (Game.kills.reaverGun || 0);
+const reaversKilled = () => (Game.kills.reaver || 0) + (Game.kills.reaverGun || 0) + (Game.kills.reaverBrute || 0) + (Game.kills.reaverChief || 0);
 const questState = id => Game.quests[id] || null;
 const questOpen = id => !!Game.quests[id] && !Game.quests[id].done;
 const questReady = id => questOpen(id) && QUESTS[id].ready(Game.quests[id], Game.hero);
@@ -92,21 +126,35 @@ function questOptions(id, { ask, offer, report, waiting, thanks }){
 const acceptOption = (id, label, reply) => ({ label, then:'start', run(){ startQuest(id); return reply; } });
 
 /* ---------- the journal ---------- */
+const Journal = { page:0 };
 Overlays.journal = function(){
   const ch = Game.hero, ids = Object.keys(Game.quests);
   dim(); frame(42, 8, 300, 190, 'u1');
   text('JOURNAL', 50, 14, 'b3');
   textRight(ids.filter(id => Game.quests[id].done).length + ' OF ' + ids.length + ' DONE', 334, 14, 'c3');
-  if (!ids.length) wrap('NO QUESTS YET. THE PEOPLE OF LASTLIGHT AND CINDERFORD, ALONG THE OLD ROAD TO THE EAST, HAVE WORK FOR TRAVELLERS.', 66).forEach((l, n) => text(l, 50, 30 + n * 8, 'c3'));
-  let y = 28;
-  /* open quests first, finished ones after */
+  if (!ids.length) wrap('NO QUESTS YET. THE PEOPLE OF LASTLIGHT, CINDERFORD AND SALTMOUTH HAVE WORK FOR TRAVELLERS. FOLLOW THE OLD ROADS.', 66).forEach((l, n) => text(l, 50, 30 + n * 8, 'c3'));
+  /* open quests first, finished ones after. Work out how tall each entry is, then fill pages with them. */
+  const pages = [[]];
+  let used = 0;
   for (const id of [...ids.filter(id => !Game.quests[id].done), ...ids.filter(id => Game.quests[id].done)]){
+    const q = Game.quests[id], lines = q.done ? [] : wrap(QUESTS[id].goal(q, ch), 66), h = 14 + lines.length * 7;
+    if (used + h > 148 && used){ pages.push([]); used = 0; }
+    pages[pages.length - 1].push({ id, lines }); used += h;
+  }
+  const page = Journal.page = Math.min(Journal.page, pages.length - 1);
+  let y = 28;
+  for (const { id, lines } of pages[page]){
     const quest = QUESTS[id], q = Game.quests[id], ready = questReady(id);
     text(quest.name, 50, y, q.done ? 'c3' : 'b3');
     textRight(q.done ? 'DONE' : ready ? 'READY TO HAND IN' : 'FROM ' + quest.giver, 334, y, q.done ? 'c3' : ready ? 'm2' : 'c3');
     y += 9;
-    if (!q.done) for (const l of wrap(quest.goal(q, ch), 66)){ text(l, 54, y, 'w'); y += 7; }
+    for (const l of lines){ text(l, 54, y, 'w'); y += 7; }
     y += 5;
+  }
+  if (pages.length > 1){
+    if (smallButton(50, 182, '<', page === 0)) Journal.page--;
+    if (smallButton(63, 182, '>', page === pages.length - 1)) Journal.page++;
+    text('PAGE ' + (page + 1) + ' OF ' + pages.length, 80, 185, 'c3');
   }
   if (uiButton(292, 180, 44, 'CLOSE')) App.overlay = null;
 };
