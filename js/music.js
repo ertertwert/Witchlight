@@ -15,7 +15,7 @@
      wilds.mp3       outdoor places with enemies (ruins, camps, the open road)
      cave.mp3        caves
      dungeon.mp3     vaults, crypts and the deep places with stairs
-     encounter.mp3   any fight
+     encounter.mp3   a fight outdoors: on the road, in ruins, camps and other wild places
 
    SPECIFIC PLACES (optional; each falls back to the generic file on the right)
      hollowruin.mp3     The Hollow Ruin              -> wilds.mp3
@@ -44,8 +44,11 @@
 
    FIGHTS (optional)
      <place>-fight.mp3  a fight in that place, for example
-                        kingsbarrow-fight.mp3 or road-fight.mp3   -> encounter.mp3
+                        reavercamp-fight.mp3 or road-fight.mp3    -> encounter.mp3
      If there is no encounter.mp3 either, the place's own music keeps playing.
+     DUNGEONS AND CAVES never switch to encounter.mp3. Their own music (or
+     dungeon.mp3 / cave.mp3) keeps playing through every fight, without a break.
+     Only a -fight file for that exact place, like kingsbarrow-fight.mp3, changes that.
 
    OTHER (optional)
      death.mp3          after you die                -> silence
@@ -82,7 +85,10 @@ function musicWanted(){
   const [own, kind] = MUSIC_PLACES[world.area.id] || ['road', 'wilds'];          // anything not listed is a random encounter's road
   const place = [own, kind, ...(MUSIC_FALLBACK[kind] || [])];
   if (world.result === 'dead') return ['death', 'none'];
-  if (world.mode === 'combat') return [own + '-fight', 'encounter', ...place];
+  /* A fight outdoors gets the encounter music. A dungeon or cave is one long encounter of its own:
+     its music plays straight through the fights (unless you give that place its own -fight file). */
+  const deep = kind === 'dungeon' || kind === 'cave';
+  if (world.mode === 'combat') return deep ? [own + '-fight', ...place] : [own + '-fight', 'encounter', ...place];
   return place;
 }
 /* Start loading one file. If it does not exist the browser reports an error,

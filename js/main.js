@@ -80,6 +80,7 @@ canvas.addEventListener('pointermove', pointerTo);
 canvas.addEventListener('pointerdown', e => { pointerTo(e); firstGesture();        // read the pointer before fullscreen moves the canvas
   if (e.button === 2) Input.rightClick = true; else Input.click = true; });
 canvas.addEventListener('dblclick', e => { pointerTo(e); Input.doubleClick = true; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); Input.wheel += Math.sign(e.deltaY); }, { passive:false });      // the world map zooms with it
 canvas.addEventListener('contextmenu', e => e.preventDefault());      // right click is ours: it opens the pack, and item menus inside it
 canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse'){ Input.x = -1; Input.y = -1; } });
 addEventListener('keydown', e => {
@@ -135,7 +136,7 @@ function frameLoop(now){
     usePalette('B'); const tw = textWidth(View.toast) + 12;
     frame((SCREEN_W - tw) >> 1, 30, tw, 13, 'u1'); textCentre(View.toast, SCREEN_W / 2, 34, 'b3');
   }
-  Input.click = Input.rightClick = Input.doubleClick = false; Input.keys.length = 0;
+  Input.click = Input.rightClick = Input.doubleClick = false; Input.keys.length = 0; Input.wheel = 0;
   canvas.style.cursor = Input.cursor;
   requestAnimationFrame(frameLoop);
 }

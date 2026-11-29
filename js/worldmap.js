@@ -91,7 +91,12 @@ const campDanger = ch => Math.round(Math.min(90, Math.max(CAMP_DANGER_MIN, encou
    the world map, and the state of each place you have visited. */
 const Game = { hero:null, clock:0, pos:{ x:0, y:0 }, areas:{}, known:{}, shops:{}, quests:{}, learned:{}, party:[], flags:{}, kills:{}, encounters:0,
   slot:null };                     // which save slot this game uses (save.js); null until it is first saved
-const WorldMap = { busy:false, event:null, x:0, y:0, step:0, hover:null, look:{ x:0, y:0 } };      // look: how far the arrow keys have slid the view
+const WorldMap = { busy:false, event:null, x:0, y:0, step:0, hover:null, look:{ x:0, y:0 }, zoom:2, zoomBack:2 };      // look: how far the arrow keys have slid the view
+/* How big the map is drawn: the mouse wheel steps through these, and M jumps to the first one
+   (the whole map in one view) and back to where you were. WorldMap.zoom is a place in this list. */
+const VIEW_PX_H = VIEW_H * CELL;
+const ZOOM_FIT = Math.min(SCREEN_W / (WORLD_W * CELL), VIEW_PX_H / (WORLD_H * CELL));
+const ZOOMS = [ZOOM_FIT, .5, 1, 2];
 
 function startGame(ch){
   Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, party:[], flags:{}, kills:{}, encounters:0, slot:null });
@@ -410,33 +415,51 @@ Screens.worldmap = function(){
   if (!WorldMap.busy){ WorldMap.x = Game.pos.x; WorldMap.y = Game.pos.y; }
   /* The view follows the marker, and WASD or the arrow keys slide it to look around. */
   if (idle && !App.overlay) for (const key of Input.keys){ const d = panKey(key); if (d){ WorldMap.look.x += d[0] * 3; WorldMap.look.y += d[1] * 2; } }
-  const camX = Math.round(clamp((WorldMap.x + .5 - VIEW_W / 2 + WorldMap.look.x) * CELL, 0, (WORLD_W - VIEW_W) * CELL));
-  const camY = Math.round(clamp((WorldMap.y + .5 - VIEW_H / 2 + WorldMap.look.y) * CELL, 0, (WORLD_H - VIEW_H) * CELL));
-  WorldMap.look.x = clamp(WorldMap.look.x, -(WorldMap.x + .5 - VIEW_W / 2) - 1, WORLD_W - VIEW_W - (WorldMap.x + .5 - VIEW_W / 2) + 1);
-  WorldMap.look.y = clamp(WorldMap.look.y, -(WorldMap.y + .5 - VIEW_H / 2) - 1, WORLD_H - VIEW_H - (WorldMap.y + .5 - VIEW_H / 2) + 1);
-  const sx = x => x * CELL - camX, sy = y => y * CELL - camY;          // world cell to screen pixel
+  /* The mouse wheel zooms. M shows the whole map, and M again goes back to the zoom you had. */
+  if (!App.overlay && !WorldMap.event){
+    if (Input.wheel) WorldMap.zoom = clamp(WorldMap.zoom - Math.sign(Input.wheel), 0, ZOOMS.length - 1);
+    if (Input.keys.some(key => key.toLowerCase() === 'm')){
+      if (WorldMap.zoom === 0) WorldMap.zoom = WorldMap.zoomBack || 2; else { WorldMap.zoomBack = WorldMap.zoom; WorldMap.zoom = 0; }
+    }
+  }
+  const z = ZOOMS[WorldMap.zoom], cell = CELL * z;                       // cell: how many screen pixels one map cell covers now
+  /* The camera, in map pixels. If the map is smaller than the view it is centred; otherwise the view stays inside the map. */
+  const camera = (centre, look, viewPx, mapPx) => {
+    const size = viewPx / z, base = centre * CELL - size / 2;
+    const cam = size >= mapPx ? (mapPx - size) / 2 : clamp(base + look * CELL, 0, mapPx - size);
+    return [Math.round(cam), size >= mapPx ? 0 : (cam - base) / CELL];   // the second number is the look that was really possible
+  };
+  let camX, camY;
+  [camX, WorldMap.look.x] = camera(WorldMap.x + .5, WorldMap.look.x, SCREEN_W, WORLD_W * CELL);
+  [camY, WorldMap.look.y] = camera(WorldMap.y + .5, WorldMap.look.y, VIEW_PX_H, WORLD_H * CELL);
+  const sx = x => Math.round((x * CELL - camX) * z), sy = y => Math.round((y * CELL - camY) * z);          // world cell to screen pixel
+  /* draw something in map pixels, stretched or shrunk by the zoom */
+  const zoomed = draw => { c.save(); c.imageSmoothingEnabled = false; c.scale(z, z); c.translate(-camX, -camY); draw(); c.restore(); };
   rect(0, 0, SCREEN_W, SCREEN_H, 'k');
-  stamp(worldSprite(), -camX, -camY);
+  zoomed(() => stamp(worldSprite(), 0, 0));
 
   /* place names, once you have seen them. Hidden places are drawn only once someone marks them. */
   for (const l of LOCATIONS){
     if (!onMap(l)) continue;
-    if (l.hidden) sprite(WORLD_ICONS[l.icon], WORLD_ICON_MAP, sx(l.x), sy(l.y));
-    const name = Game.known[l.id] ? l.name : 'UNKNOWN', x = sx(l.x) + 6 - (textWidth(name) >> 1), y = sy(l.y) + 14;
+    if (l.hidden) zoomed(() => sprite(WORLD_ICONS[l.icon], WORLD_ICON_MAP, l.x * CELL, l.y * CELL));
+    if (z < 1 && !Game.known[l.id]) continue;                            // zoomed out: only the names you know, to keep it readable
+    const name = Game.known[l.id] ? l.name : 'UNKNOWN', x = clamp(sx(l.x + .5) - (textWidth(name) >> 1), 2, SCREEN_W - textWidth(name) - 2), y = sy(l.y + 1) + 2;
     text(name, x + 1, y + 1, 'k'); text(name, x, y, Game.known[l.id] ? 'w' : 'c3');
   }
 
   /* the route to the cell under the pointer */
   let hint = null;
-  const hx = Math.floor((Input.x + camX) / CELL), hy = Math.floor((Input.y + camY) / CELL);
-  if (idle && !Input.blocked && !pointerIn(296, 0, 88, 18) && Input.x >= 0 && Input.y >= 0 && Input.y < VIEW_H * CELL && !(hx === Game.pos.x && hy === Game.pos.y)){
+  const hx = Math.floor((Input.x / z + camX) / CELL), hy = Math.floor((Input.y / z + camY) / CELL);
+  const onTheMap = hx >= 0 && hy >= 0 && hx < WORLD_W && hy < WORLD_H;
+  if (idle && onTheMap && !Input.blocked && !pointerIn(296, 0, 88, 18) && Input.x >= 0 && Input.y >= 0 && Input.y < VIEW_H * CELL && !(hx === Game.pos.x && hy === Game.pos.y)){
     const terrain = terrainAt(hx, hy), place = locationAt(hx, hy);
     if (!WorldMap.hover || WorldMap.hover.x !== hx || WorldMap.hover.y !== hy) WorldMap.hover = { x:hx, y:hy, path:worldPath(Game.pos, { x:hx, y:hy }) };
     const path = WorldMap.hover.path, label = place ? (Game.known[place.id] ? place.name : 'AN UNKNOWN PLACE') : terrain.name;
     if (!path) hint = label + ': NO WAY THROUGH';
     else {
-      for (const c of path) rect(sx(c.x) + 5, sy(c.y) + 5, 2, 2, 'm3');
-      rect(sx(hx), sy(hy), CELL, 1, 'm2'); rect(sx(hx), sy(hy) + CELL - 1, CELL, 1, 'm2'); rect(sx(hx), sy(hy), 1, CELL, 'm2'); rect(sx(hx) + CELL - 1, sy(hy), 1, CELL, 'm2');
+      const dot = z < 1 ? 1 : 2, box = Math.max(3, Math.round(cell));
+      for (const step of path) rect(sx(step.x + .5) - 1, sy(step.y + .5) - 1, dot, dot, 'm3');
+      rect(sx(hx), sy(hy), box, 1, 'm2'); rect(sx(hx), sy(hy) + box - 1, box, 1, 'm2'); rect(sx(hx), sy(hy), 1, box, 'm2'); rect(sx(hx) + box - 1, sy(hy), 1, box, 'm2');
       hint = label + ': ' + hoursText(path[path.length - 1].cost) + ' AWAY';
       Input.cursor = 'pointer';
       if (Input.click) travel(path);
@@ -444,7 +467,7 @@ Screens.worldmap = function(){
   } else if (idle && hx === Game.pos.x && hy === Game.pos.y && here && Input.click && !Input.blocked && Input.y < VIEW_H * CELL) enterHere();
 
   /* the hero's marker */
-  const mx = Math.round(WorldMap.x * CELL) - camX + 2, my = Math.round(WorldMap.y * CELL) - camY + 1 - (WorldMap.step === 1 ? 1 : 0);
+  const mx = sx(WorldMap.x + .5) - 4, my = sy(WorldMap.y + .5) - 5 - (WorldMap.step === 1 ? 1 : 0);        // the marker stays one size at every zoom
   sprite(MARKER, { k:'k', H:HAIR_COLOURS[ch.hair][0], s:SKIN_TONES[ch.skin][0], S:SKIN_TONES[ch.skin][1], P:'h2', p:'h1', L:'l2' }, mx, my);
 
   /* HUD: the same frame as in an area, with travel actions */
@@ -464,7 +487,7 @@ Screens.worldmap = function(){
   if (uiButton(342, 3, 38, 'CRAFT', { disabled: !idle, hint:'CRAFTING: MAKE THINGS FROM MATERIALS (K)' })) App.overlay = 'craft';
   const banner = 'DAY ' + ((Game.clock / 1440 | 0) + 1) + ' - ' + clockText(Game.clock) + ' - ' + WORLD_NAME;
   frame(4, 4, textWidth(banner) + 10, 11, 'u2'); text(banner, 9, 7, 'b3');
-  hint = Input.hint || hint || (idle ? (here ? 'CLICK THE MAP TO TRAVEL, OR ENTER ' + here.name : 'CLICK THE MAP TO TRAVEL. WASD OR ARROWS LOOK AROUND.') : null);
+  hint = Input.hint || hint || (idle ? (here ? 'CLICK THE MAP TO TRAVEL, OR ENTER ' + here.name : 'CLICK TO TRAVEL. WASD LOOKS AROUND, THE WHEEL ZOOMS, M SHOWS THE WHOLE MAP.') : null);
   if (hint && !WorldMap.event){ frame(4, 17, textWidth(hint) + 10, 11, 'u1'); text(hint, 9, 20, 'w'); }
   drawParty(4, 31);
 
