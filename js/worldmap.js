@@ -97,9 +97,10 @@ const WorldMap = { busy:false, event:null, x:0, y:0, step:0, hover:null, look:{ 
    a little zoomed out, and normal. */
 const VIEW_PX_H = VIEW_H * CELL;
 const ZOOM_FIT = Math.min(SCREEN_W / (WORLD_W * CELL), VIEW_PX_H / (WORLD_H * CELL));
-const ZOOMS = [ZOOM_FIT, .75, 1];
+const ZOOMS = [ZOOM_FIT, ZOOM_OUT, 1];                         // ZOOM_OUT is in engine.js
 
-function startGame(ch){
+function startGame(ch, choices = {}){
+  Game.hard = !!choices.hard; Game.permadeath = !!choices.permadeath;          // chosen at creation, fixed for the whole game
   Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, party:[], flags:{}, kills:{}, encounters:0, slot:null });
   Object.assign(WorldMap, { busy:false, event:null, x:6, y:2, hover:null });
   enterArea('ruin');
@@ -107,10 +108,43 @@ function startGame(ch){
 /* Open a place. Its world is kept, so dead hounds stay dead and looted crates stay empty. */
 function enterArea(id, arrive){
   let w = Game.areas[id];
-  if (!w) w = Game.areas[id] = newWorld(Game.hero, AREAS[id], Game.clock, arrive);
+  if (w && restockDue(w)) w = Game.areas[id] = restockArea(w);
+  else if (!w) w = Game.areas[id] = newWorld(Game.hero, AREAS[id], Game.clock, arrive);
   else placeHero(w, Game.hero, arrive);
   w.clock = Game.clock;
   world = w; App.screen = 'play';
+}
+/* ---------- places that fill up again ----------
+   A wild place you have emptied does not stay empty. RESTOCK_DAYS after you leave it
+   cleared, something moves back in: the same kinds of enemy in the same spots, swapped
+   for tougher kinds once your level is high enough, and with more health the higher
+   your level. Empty crates get a little new loot. Bosses never come back. All (guess). */
+const RESTOCK_AREAS = ['ruin', 'barrow', 'cave', 'reavers', 'crypt', 'hold', 'glassfield', 'tarworks'];
+const RESTOCK_DAYS = 7;
+/* enemy id: [hero level at which it is replaced, the tougher enemy id]. Followed again, so a hound can become a stalker. */
+const TOUGHER = { ashHound:[5, 'blightHound'], blightHound:[9, 'glassStalker'], reaver:[6, 'reaverBrute'], wight:[8, 'boneWarden'] };
+const VETERAN_HP = .05, VETERAN_FROM = 3, VETERAN_MAX = .6;      // +5% health per hero level above 3, up to +60%
+const restockDue = w => RESTOCK_AREAS.includes(w.area.id) && w.clearedAt != null && Game.clock - w.clearedAt >= RESTOCK_DAYS * 1440;
+function restockArea(old){
+  const ch = Game.hero, w = newWorld(ch, old.area, Game.clock);
+  const boost = 1 + clamp((ch.level - VETERAN_FROM) * VETERAN_HP, 0, VETERAN_MAX);
+  w.enemies = w.enemies.filter(e => !e.def.boss).map(e => {
+    let id = Object.keys(ENEMIES).find(k => ENEMIES[k] === e.def);
+    while (TOUGHER[id] && ch.level >= TOUGHER[id][0]) id = TOUGHER[id][1];
+    const made = newEnemy(ENEMIES[id], e.i, e.j);
+    made.hp = made.maxHp = Math.round(made.maxHp * boost);
+    return made;
+  });
+  /* the containers stay as you left them (anything you dropped is still there); empty ones get something new */
+  w.containers = old.containers;
+  for (const box of w.containers){
+    if (box.dropped) w.statics.push({ i:box.i, j:box.j, type:OBJECT_TYPES.p, code:'p' });
+    else if (!box.items.length && box.code !== 'd') box.items = thinPurse(randomLoot());
+  }
+  w.restocks = (old.restocks || 0) + 1; w.clearedAt = null;
+  placeHero(w, ch);                                    // rebuilds the list of who is here, now that the enemies changed
+  say(w, 'YOU HAVE BEEN GONE A WHILE. SOMETHING HAS MOVED BACK IN.', 'h3');
+  return w;
 }
 /* Step onto stairs: move to the floor they lead to, arriving on its matching stairs. */
 function takeStairs(from, code){
@@ -121,6 +155,7 @@ function takeStairs(from, code){
 }
 function leaveArea(){
   Game.clock = world.clock;
+  if (world.clearedAt == null && world.enemies.length && !world.enemies.some(e => e.alive)) world.clearedAt = world.clock;      // emptied: the restock clock starts
   if (world.area.temporary) unbake(world.area.id);          // encounter maps are thrown away
   App.screen = 'worldmap';
 }
@@ -205,14 +240,15 @@ function randomEncounter(asleep){
   const ch = Game.hero;
   if (d100() <= encounterFortune(ch)){
     if (!asleep && roll(1, 2) === 1){
-      const found = randomLoot(); for (const item of found) takeItem(ch, item);
+      const found = thinPurse(randomLoot()); for (const item of found) takeItem(ch, item);
       showEvent('A LUCKY FIND', 'HALF BURIED BY THE ROADSIDE YOU FIND A CACHE: ' + found.map(itemName).join(', ') + '.', [{ label:'TAKE IT' }]);
     } else if (!asleep){
       showEvent('A TRAVELLER IN NEED', 'A WOUNDED TRAVELLER SITS BY A DEAD FIRE AND ASKS IF YOU CAN SPARE A BANDAGE.', [
         { label:'GIVE A BANDAGE', disabled: !ch.items.bandage, run(){
-            ch.items.bandage--; setStack(ch, 'coin', stackCount(ch, 'coin') + 15); refreshCharacter(ch);
+            const coin = coinGain(15);
+            ch.items.bandage--; setStack(ch, 'coin', stackCount(ch, 'coin') + coin); refreshCharacter(ch);
             const up = grantXp(ch, 25);
-            say(world, 'THE TRAVELLER PRESSES 15 COIN ON YOU. +25 XP.' + (up ? ' YOU REACH LEVEL ' + ch.level + '!' : ''), 'b3'); } },
+            say(world, 'THE TRAVELLER PRESSES ' + coin + ' COIN ON YOU. +25 XP.' + (up ? ' YOU REACH LEVEL ' + ch.level + '!' : ''), 'b3'); } },
         { label:'WALK ON' }]);
     } else showEvent('A QUIET NIGHT', 'SOMETHING CIRCLES YOUR CAMP IN THE DARK, THEN THINKS BETTER OF IT.', [{ label:'OK' }]);
     return false;
@@ -318,7 +354,7 @@ const SITE_EVENTS = {
       { label:'LEAVE 15 COIN', disabled: used || stackCount(ch, 'coin') < 15, run(){
           setStack(ch, 'coin', stackCount(ch, 'coin') - 15); Game.flags.lampsDay = today;
           if (d100() <= encounterFortune(ch)){
-            const found = [...randomLoot(), makeStack('coin', roll(20, 45))]; for (const item of found) takeItem(ch, item);
+            const found = thinPurse([...randomLoot(), makeStack('coin', roll(20, 45))]); for (const item of found) takeItem(ch, item);
             showEvent('THE LAMPS FLARE', 'ONE BY ONE THE LAMPS CATCH LIGHT. SOMETHING DROPS FROM THE BRANCHES AT YOUR FEET: ' + found.map(itemName).join(', ') + '.', [{ label:'TAKE IT' }]);
           } else { refreshCharacter(ch); showEvent('NOTHING STIRS', 'THE LAMPS SWAY A LITTLE IN NO WIND. THAT IS ALL.', [{ label:'OK' }]); }
         } },

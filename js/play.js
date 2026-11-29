@@ -21,11 +21,19 @@ Screens.play = function(dt){
   if (!App.overlay) for (const key of Input.keys){ const d = panKey(key); if (d){ w.look.x = clamp(w.look.x + d[0] * 32, -192, 192); w.look.y = clamp(w.look.y + d[1] * 24, -120, 120); } }
   w.look.nowX += (w.look.x - w.look.nowX) * k; w.look.nowY += (w.look.y - w.look.nowY) * k;
   const ox = VIEW_CX - Math.round(w.cam.x + w.look.nowX), oy = VIEW_CY - Math.round(w.cam.y + w.look.nowY);
+  /* The mouse wheel zooms out one step and back. Everything in the place is drawn smaller around the middle of the view. */
+  if (!App.overlay && Input.wheel) Camera.zoomOut = Input.wheel > 0;
+  const z = Camera.zoomOut ? ZOOM_OUT : 1;
 
-  let hover = findHover(w, ox, oy);
+  let hover = findHover(w, ox, oy, z);
   /* a click anywhere outside the open spell list just closes it */
   if (w.spellMenu && Input.click && !pointerIn(...spellMenuRect(w)) && !pointerIn(297, 178, 42, 13)){ w.spellMenu = false; hover = null; }
+  drawBackdrop();
+  c.save(); c.imageSmoothingEnabled = false;
+  c.translate(VIEW_CX, VIEW_CY); c.scale(z, z); c.translate(-VIEW_CX, -VIEW_CY);
   drawWorld(w, ox, oy, hover);
+  c.restore();
+  drawFloaters(w, ox, oy, z);                      // damage numbers stay full size so they can be read
   drawHud(w);
   drawTopBar(w, hover);
   if (hover && Input.click){
@@ -90,28 +98,31 @@ function lockBlocker(ch, box){
 
 /* ---------- what is the pointer over? ---------- */
 const actorScreen = (a, ox, oy) => [ox + Math.round((a.x - a.y) * 16), oy + Math.round((a.x + a.y) * 8)];
-function findHover(w, ox, oy){
+function findHover(w, ox, oy, z = 1){
   const hero = w.hero, combat = w.mode === 'combat';
   if (w.busy || w.result || w.mode === 'over' || Input.blocked) return null;
   if (Input.x < 0 || Input.y < 0 || Input.y >= HUD_Y || pointerIn(118, 0, 266, 18)) return null;
   if (w.spellMenu && pointerIn(...spellMenuRect(w))) return null;
   if (combat && w.turn !== hero) return null;
+  /* where the pointer is in the place itself: the same as on screen, unless the view is zoomed out */
+  const mx = VIEW_CX + (Input.x - VIEW_CX) / z, my = VIEW_CY + (Input.y - VIEW_CY) / z;
+  const over = (x, y, wide, high) => mx >= x && mx < x + wide && my >= y && my < y + high;
   /* an enemy's picture is taller than its tile, so test the picture first */
   const enemy = w.enemies.filter(e => e.alive).sort((a, b) => (b.i + b.j) - (a.i + a.j)).find(e => {
-    const [sx, sy] = actorScreen(e, ox, oy); return e.def.look ? pointerIn(sx - 7, sy - 27, 14, 30) : pointerIn(sx - 12, sy - 14, 24, 17); });
+    const [sx, sy] = actorScreen(e, ox, oy); return e.def.look ? over(sx - 7, sy - 27, 14, 30) : over(sx - 12, sy - 14, 24, 17); });
   if (enemy && combat){
     if (w.casting !== null){ const spell = hero.spells[w.casting]; return { type:'cast', target:enemy, spell, ...spellOptions(w, spell, enemy) }; }
     return { type:'attack', target:enemy, ...attackOptions(w, enemy) };
   }
   /* someone to talk to: next to them already, or walk over first */
   const npc = (combat ? [] : [...w.npcs, ...w.allies.filter(a => a.alive)]).sort((a, b) => (b.i + b.j) - (a.i + a.j)).find(n => {
-    const [sx, sy] = actorScreen(n, ox, oy); return pointerIn(sx - 7, sy - 27, 14, 30); });
+    const [sx, sy] = actorScreen(n, ox, oy); return over(sx - 7, sy - 27, 14, 30); });
   if (npc){
     if (tileDist(hero, npc) <= 1) return { type:'talk', npc, path:[] };
     const path = findPath(w, hero, (pi, pj) => Math.max(Math.abs(pi - npc.i), Math.abs(pj - npc.j)) <= 1);
     return path ? { type:'talk', npc, path } : null;
   }
-  const a = (Input.x - ox) / 16, b = (Input.y - oy) / 8;
+  const a = (mx - ox) / 16, b = (my - oy) / 8;
   const i = Math.round((a + b) / 2), j = Math.round((b - a) / 2);
   /* a crate, locker or bundle: open it if you are next to it, else walk there first */
   const box = containerAt(w, i, j);
@@ -155,7 +166,6 @@ function groundSprite(area){
   });
 }
 function drawWorld(w, ox, oy, hover){
-  drawBackdrop();
   stamp(groundSprite(w.area), ox, oy);
   for (const s of w.statics) if (s.type.glow){
     const [x, y] = tilePos(s.i, s.j);
@@ -211,8 +221,12 @@ function drawWorld(w, ox, oy, hover){
     const sx = ox + (s.x - s.y) * 16, sy = oy + (s.x + s.y) * 8 - 13;
     rect(sx - 1, sy - 1, 3, 3, s.colour === 'w' ? 'b3' : 'm2'); px(sx, sy, s.colour);
   }
+}
+/* The numbers that float up from a blow. Drawn after the world, at full size whatever the zoom. */
+function drawFloaters(w, ox, oy, z){
   for (const f of w.floaters){
-    const sx = ox + (f.x - f.y) * 16, sy = oy + (f.x + f.y) * 8 - 34 - f.age / 60;
+    const wx = ox + (f.x - f.y) * 16, wy = oy + (f.x + f.y) * 8 - 34;
+    const sx = Math.round(VIEW_CX + (wx - VIEW_CX) * z), sy = Math.round(VIEW_CY + (wy - VIEW_CY) * z - f.age / 60);
     textCentre(f.text, sx + 1, sy + 1, 'k'); textCentre(f.text, sx, sy, f.colour);
   }
 }
@@ -322,7 +336,7 @@ function drawDeadPanel(w){
   frame(82, 48, 220, 78, 'u1');
   textCentre('YOU DIED', 192, 56, 'h3', 3);
   textCentre(hero.name + ' THE ' + hero.origin.name + ' FELL IN ROUND ' + w.round + '.', 192, 80, 'w');
-  textCentre(Settings.permadeath ? 'DEATH IS PERMANENT. THE ROAD WAITS FOR ANOTHER.' : 'LOAD A SAVED GAME, OR START DOWN THE ROAD AGAIN.', 192, 89, 'c4');
+  textCentre(Game.permadeath ? 'DEATH IS PERMANENT. THE ROAD WAITS FOR ANOTHER.' : 'LOAD A SAVED GAME, OR START DOWN THE ROAD AGAIN.', 192, 89, 'c4');
   if (uiButton(90, 106, 100, 'LOAD GAME', { disabled: !w.anySaves, hot: w.anySaves, hint: w.anySaves ? null : 'NO SAVED GAMES' })) openSaves();       // save.js
   if (uiButton(194, 106, 100, 'NEW CHARACTER')){ resetCreation(); App.screen = 'creation'; }
 }

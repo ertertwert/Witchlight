@@ -28,8 +28,7 @@ B:{name:'B',k:'#0c0a18',void:'#07060f',
 /* Player options. "light" is auto (follows the game clock), day or night. */
 /* size: 'fit' (largest whole-number scale that fits), 'stretch' (fill the window), or a fixed scale 1, 2, 3...
    fullscreen: go fullscreen on the first click or key press. */
-/* permadeath: dying erases the save slot you are playing. */
-const Settings = { light:'auto', spellBlight:false, size:'fit', fullscreen:true, permadeath:false,
+const Settings = { light:'auto', spellBlight:false, size:'fit', fullscreen:true,
   sound:.66, music:.66 };            // volumes from 0 (off) to 1
 try {
   const saved = JSON.parse(localStorage.getItem('witchlight-options') || '{}');
@@ -37,7 +36,6 @@ try {
   if (typeof saved.spellBlight === 'boolean') Settings.spellBlight = saved.spellBlight;
   if (saved.size === 'fit' || saved.size === 'stretch' || (saved.size >= 1 && saved.size <= 8)) Settings.size = saved.size;
   if (typeof saved.fullscreen === 'boolean') Settings.fullscreen = saved.fullscreen;
-  if (typeof saved.permadeath === 'boolean') Settings.permadeath = saved.permadeath;
   if (saved.sound >= 0 && saved.sound <= 1) Settings.sound = saved.sound;
   if (saved.music >= 0 && saved.music <= 1) Settings.music = saved.music;
 } catch (e) { /* storage can be unavailable; defaults are fine */ }

@@ -26,7 +26,7 @@ function newWorld(ch, area, clock, arrive){
       world.objects[j].push(type);
       if (type) world.statics.push({ i, j, type, code: ch2 });
       const loot = area.loot && (area.loot[ch2 + '@' + i + ',' + j] || area.loot[ch2]);
-      if (loot) world.containers.push({ i, j, code:ch2, name:loot.name, items:loot.items(), lock:loot.lock || 0, machine:loot.machine || 0 });
+      if (loot) world.containers.push({ i, j, code:ch2, name:loot.name, items:thinPurse(loot.items()), lock:loot.lock || 0, machine:loot.machine || 0 });
       if (ch2 === 'H') world.entry = { i, j };
       if (type && type.stairs) world.stairs[ch2] = { i, j };
       if (ENEMY_CODES[ch2]) world.enemies.push(newEnemy(ENEMIES[ENEMY_CODES[ch2]], i, j));
@@ -45,8 +45,9 @@ function placeHero(world, ch, arrive){
   placeAllies(world);                // party.js: companions arrive beside you; also fills world.actors
 }
 function newEnemy(def, i, j){
+  const hard = Game.hard, hp = hard ? Math.round(def.hp * HARD.enemyHp) : def.hp;           // rules.js: hard mode toughens every enemy
   return { kind:'enemy', def, name:def.name, i, j, x:i, y:j, facing:-1,
-    hp:def.hp, maxHp:def.hp, ap:0, maxAp:def.ap, evasion:def.evasion, guard:0,
+    hp, maxHp:hp, ap:0, maxAp:def.ap, evasion:def.evasion + (hard ? HARD.enemyEvasion : 0), guard:0, skill:def.attack.skill + (hard ? HARD.enemySkill : 0),
     armour:def.armour, ward:def.ward, luckyDodge:def.LCK, conditions:{}, alive:true, shake:0 };
 }
 
@@ -177,7 +178,7 @@ function checkEnd(world){
   const hero = world.hero;
   if (!hero.alive){
     world.mode = 'over'; world.result = 'dead'; world.turn = null;
-    if (Settings.permadeath && Game.slot) deleteSlot(Game.slot);          // save.js: the hard option
+    if (Game.permadeath && Game.slot) deleteSlot(Game.slot);          // save.js: permadeath, chosen at new game
     world.anySaves = anySaves(); return;
   }
   if (world.order.every(a => a.kind !== 'enemy' || !a.alive)){
@@ -420,7 +421,7 @@ async function enemyTurn(world, e){
     } else if (inReach(e)){
       if (e.ap < atk.ap) break;
       e.ap -= atk.ap;
-      const chance = hitChance({ skill:atk.skill, acc:atk.acc, evasion:evasionOf(target), dist:tileDist(e, target), range:atk.range, cover: ranged && hasCover(world, e, target) }) || 5;
+      const chance = hitChance({ skill:e.skill, acc:atk.acc, evasion:evasionOf(target), dist:tileDist(e, target), range:atk.range, cover: ranged && hasCover(world, e, target) }) || 5;
       const r = resolveAttack({ chance, dmg:atk.dmg, type:atk.type, bonus:0, critChance:atk.crit }, target);
       face(e, target);
       playSound(attackSound(atk));

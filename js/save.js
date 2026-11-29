@@ -31,7 +31,8 @@ const enemyId = def => Object.keys(ENEMIES).find(id => ENEMIES[id] === def);
 /* What has changed in a place since it was first built: who is alive and where, and what the containers hold. */
 function packWorld(w){
   return {
-    enemies: w.enemies.map(e => ({ id:enemyId(e.def), i:e.i, j:e.j, hp:e.hp, alive:e.alive })),
+    enemies: w.enemies.map(e => ({ id:enemyId(e.def), i:e.i, j:e.j, hp:e.hp, maxHp:e.maxHp, alive:e.alive })),
+    clearedAt: w.clearedAt ?? null, restocks: w.restocks || 0,                // for places that fill up again (worldmap.js)
     npcs: w.npcs.map(n => ({ id:n.id, i:n.i, j:n.j })),
     containers: w.containers.map(c => ({ i:c.i, j:c.j, code:c.code, name:c.name, items:c.items, lock:c.lock || 0, machine:c.machine || 0, dropped:!!c.dropped }))
   };
@@ -40,7 +41,10 @@ function packWorld(w){
 function unpackWorld(data, area){
   const w = newWorld(Game.hero, area, Game.clock);
   w.log = [];
-  w.enemies = data.enemies.map(e => Object.assign(newEnemy(ENEMIES[e.id], e.i, e.j), { hp:e.hp, alive:e.alive }));
+  w.enemies = data.enemies.map(e => { const made = newEnemy(ENEMIES[e.id], e.i, e.j); return Object.assign(made, { hp:e.hp, maxHp:e.maxHp || made.maxHp, alive:e.alive }); });
+  /* a save from before places filled up again: an emptied place starts its count from now */
+  w.restocks = data.restocks || 0;
+  w.clearedAt = data.clearedAt ?? (w.enemies.length && !w.enemies.some(e => e.alive) ? Game.clock : null);
   w.npcs = data.npcs.map(n => newNpc(n.id, n.i, n.j));
   const fresh = w.containers;                      // as the map builds them today
   w.containers = data.containers;
@@ -55,6 +59,7 @@ function packGame(){
   return {
     hero:Game.hero, clock: inPlace ? w.clock : Game.clock, pos:Game.pos, known:Game.known, shops:Game.shops, quests:Game.quests,
     learned:Game.learned, flags:Game.flags, kills:Game.kills, encounters:Game.encounters,
+    hard:!!Game.hard, permadeath:!!Game.permadeath,
     party: Game.party.map(a => ({ id:a.id, hp:a.hp })),                      // companions are rebuilt from COMPANIONS on loading
     areas: Object.fromEntries(Object.keys(Game.areas).map(id => [id, packWorld(Game.areas[id])])),
     screen: App.screen,
@@ -66,6 +71,7 @@ function packGame(){
 function unpackGame(g, slot){
   tweens.length = 0;                               // drop any animation still running in the game being replaced
   const hero = g.hero, at = { i:hero.i, j:hero.j, facing:hero.facing };
+  Game.hard = !!g.hard; Game.permadeath = !!g.permadeath;          // before any enemy is rebuilt: hard mode changes them. Older saves have neither.
   Object.assign(Game, { hero, clock:g.clock, pos:g.pos, areas:{}, known:g.known, shops:g.shops, quests:g.quests, learned:g.learned,
     party:[], flags:g.flags, kills:g.kills, encounters:g.encounters, slot });
   Game.party = g.party.map(p => { const a = newAlly(p.id); scaleAlly(a, hero.level); a.hp = Math.min(a.maxHp, p.hp); return a; });

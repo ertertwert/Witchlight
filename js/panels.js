@@ -5,7 +5,7 @@ const pct = n => n + '%';
 /* The lines of derived numbers shown beside the hero and on the sheet. */
 function derivedLines(d){
   return [
-    ['HEALTH', d.maxHp, '20 + 6 X ENDURANCE. AT 0 YOU DIE, AND DEATH IS PERMANENT.'],
+    ['HEALTH', d.maxHp, '20 + 6 X ENDURANCE. AT 0 YOU DIE.'],
     ['ACTION PTS', d.ap, '6 + HALF AGILITY. SPENT EVERY TURN ON MOVING, ATTACKING AND CASTING.'],
     ['EVASION', d.evasion, "2 X AGILITY PLUS ARMOUR. TAKEN STRAIGHT OFF AN ATTACKER'S CHANCE TO HIT YOU."],
     ['CRITICAL', pct(d.crit), 'EQUAL TO LUCK. A CRITICAL HIT DOES DOUBLE DAMAGE. THE SAME CHANCE GIVES YOU A LUCKY DODGE.'],
@@ -174,8 +174,10 @@ const Overlays = {
       'AUTO FOLLOWS THE GAME CLOCK: DAY COLOURS UNTIL 19:00, THEN WITCHLIGHT.');
     row('SPELL BLIGHT', 41, offOn, Settings.spellBlight, v => { Settings.spellBlight = v; saveSettings(); },
       'HARDER. EVERY SPELL LEAVES BLIGHT IN THE CASTER, AND EACH ' + BLIGHT_PER_HP + ' BLIGHT COSTS 1 MAX HEALTH.');
-    row('PERMADEATH', 58, offOn, Settings.permadeath, v => { Settings.permadeath = v; saveSettings(); },
-      'HARDER. DYING ERASES THE SAVE SLOT YOU ARE PLAYING.');
+    /* hard mode and permadeath are chosen when a game is started and cannot be changed afterwards */
+    if (pointerIn(76, 56, 232, 15)){ rect(76, 56, 232, 15, 'u2'); about = 'HARD MODE AND PERMADEATH ARE CHOSEN WHEN YOU START A NEW GAME. THEY CANNOT BE CHANGED AFTERWARDS.'; }
+    text('THIS GAME', 82, 61, 'w');
+    text(!playing ? 'CHOSEN AT NEW GAME' : (Game.hard ? 'HARD' : 'NORMAL') + (Game.permadeath ? ', PERMADEATH' : ', DEATH NOT PERMANENT'), 150, 61, playing && (Game.hard || Game.permadeath) ? 'h3' : 'c3');
     row('FULLSCREEN', 75, offOn, isFullscreen(), v => setFullscreen(v), 'FILL THE WHOLE SCREEN. F TOGGLES IT AT ANY TIME. HOLD ESC TO LEAVE.');       // main.js
     if (pointerIn(76, 90, 232, 15)){ rect(76, 90, 232, 15, 'u2'); about = 'V CHANGES THE SIZE AT ANY TIME. WHOLE-NUMBER SIZES KEEP THE PIXELS CRISP.'; }
     text('SCREEN SIZE', 82, 95, 'w');

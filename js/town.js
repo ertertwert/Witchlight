@@ -109,7 +109,7 @@ function sleepInBed(w, cost){
    r: { coin, xp, items (a function), skill and up (a skill raised by "up" points), cure (Blight eased) }. */
 function giveReward(ch, r){
   const got = [];
-  if (r.coin){ payCoin(ch, r.coin); got.push('+' + r.coin + ' COIN'); }
+  if (r.coin){ const coin = coinGain(r.coin); payCoin(ch, coin); got.push('+' + coin + ' COIN'); }
   for (const item of r.items ? r.items() : []){ takeItem(ch, item); got.push(itemName(item)); }
   if (r.skill){ ch.skills[r.skill] = Math.min(SKILL_MAX, ch.skills[r.skill] + r.up); got.push(SKILL_BY_ID[r.skill].name + ' +' + r.up); }
   if (r.cure && ch.blight){ addBlight(ch, -Math.min(r.cure, ch.blight)); got.push('BLIGHT EASED'); }

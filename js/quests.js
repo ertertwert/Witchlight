@@ -129,7 +129,7 @@ function completeQuest(id, extraCoin = 0){
   if (!questReady(id)) return '';
   for (const key in quest.take || {}) setStack(ch, key, stackCount(ch, key) - quest.take[key]);
   Game.quests[id].done = true; playSound('quest');
-  const coin = (r.coin || 0) + extraCoin;
+  const coin = coinGain((r.coin || 0) + extraCoin);            // rules.js: less in hard mode
   if (coin){ setStack(ch, 'coin', stackCount(ch, 'coin') + coin); got.push('+' + coin + ' COIN'); }
   for (const item of r.items ? r.items() : []){ takeItem(ch, item); got.push(itemName(item)); }
   if (r.recipe){ Game.learned[r.recipe] = true; got.push('RECIPE: ' + RECIPE_BY_ID[r.recipe].name); }

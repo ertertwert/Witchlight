@@ -8,6 +8,15 @@ const ORIGIN_BONUS = 10;
 const START_POINTS = 5;          // extra stat points at creation
 const BLIGHT_PER_HP = 3;         // (guess) hard mode: each 3 Blight costs 1 max health
 
+/* Hard mode, chosen when a game is started and kept in Game.hard. All (guess).
+   skills: added to every starting skill.  xpNeeded: every level costs this much more XP,
+   which is the same as earning a quarter less.  coin: coin found or paid to you is cut to this.
+   enemyHp, enemySkill, enemyEvasion: what every enemy gains. */
+const HARD = { skills:-10, xpNeeded:4 / 3, coin:.75, enemyHp:1.25, enemySkill:8, enemyEvasion:4 };
+const coinGain = n => Game.hard ? Math.max(1, Math.round(n * HARD.coin)) : n;
+/* Cut the coin in a list of found items (hard mode only). */
+function thinPurse(items){ for (const item of items) if (item.kind === 'stack' && item.key === 'coin') item.n = coinGain(item.n); return items; }
+
 /* All dice go through here, so tests can swap in a fixed sequence. */
 const Rng = { next: Math.random };
 const roll = (lo, hi) => lo + Math.floor(Rng.next() * (hi - lo + 1));
@@ -23,7 +32,8 @@ function startingSkills(build){
     let v = baseSkill(build.stats, s);
     if (build.tags.includes(s.id)) v += TAG_BONUS;
     if (build.origin && build.origin.skills.includes(s.id)) v += ORIGIN_BONUS;
-    out[s.id] = Math.min(SKILL_MAX, v);
+    if (build.hard) v += HARD.skills;
+    out[s.id] = clamp(v, 1, SKILL_MAX);
   }
   return out;
 }
@@ -97,7 +107,7 @@ function blightFromSpell(spell, blightRes){
 }
 
 /* XP needed in total to reach a level: 100, 300, 600 ... */
-function xpForLevel(level){ return 50 * level * (level - 1); }
+function xpForLevel(level){ return Math.round(50 * level * (level - 1) * (Game.hard ? HARD.xpNeeded : 1)); }
 
 /* ---------- perks ---------- */
 const hasPerk = (ch, id) => ch.perks.includes(id);
