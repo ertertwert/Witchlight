@@ -1,0 +1,143 @@
+/* data.js
+   The game's content as plain tables: stats, skills, weapons, armour, spells,
+   origins and enemies. Numbers come from the Core Rules doc. Adding content
+   later (a new weapon, a new origin) should only need a new entry here. */
+
+const STAT_KEYS = ['STR','PER','END','CHA','INT','AGI','LCK'];
+const STATS = {
+  STR:{name:'STRENGTH',    icon:'S', feeds:'CARRY WEIGHT, MELEE DAMAGE',
+       about:'CARRY WEIGHT (10 + 5 PER POINT), MELEE DAMAGE (STRENGTH - 5) AND THE STRENGTH SOME HEAVY WEAPONS DEMAND.'},
+  PER:{name:'PERCEPTION',  icon:'P', feeds:'INITIATIVE, SIGHT, AIM WITH GUNS',
+       about:'INITIATIVE, SIGHT RANGE (6 + PERCEPTION), AND THE MAIN STAT FOR GUNS, RELIC WEAPONS AND LOCKS.'},
+  END:{name:'ENDURANCE',   icon:'E', feeds:'HEALTH, RESISTANCES',
+       about:'HEALTH (20 + 6 PER POINT), HEALTH GAINED PER LEVEL, AND RESISTANCE TO TOXIN, BLIGHT AND MAGIC.'},
+  CHA:{name:'CHARISMA',    icon:'C', feeds:'PRICES, COMPANIONS, TALK',
+       about:'MERCHANT PRICES, HOW MANY COMPANIONS WILL FOLLOW YOU, AND THE MAIN STAT FOR SPEECH, BARTER AND WHISPERING.'},
+  INT:{name:'INTELLIGENCE',icon:'I', feeds:'SKILL POINTS, FOCUS FOR SPELLS',
+       about:'SKILL POINTS PER LEVEL (5 + INTELLIGENCE), MAX FOCUS (10 + 4 PER POINT) AND HOW FAST FOCUS RETURNS.'},
+  AGI:{name:'AGILITY',     icon:'A', feeds:'ACTION POINTS, EVASION',
+       about:'ACTION POINTS (6 + HALF AGILITY), EVASION (2 PER POINT) AND INITIATIVE.'},
+  LCK:{name:'LUCK',        icon:'L', feeds:'CRITICAL HITS AND LUCKY DODGES',
+       about:'CRITICAL HIT CHANCE AND LUCKY DODGE CHANCE, 1% PER POINT EACH. LATER ALSO LOOT AND RANDOM ENCOUNTERS.'}
+};
+
+/* Every skill starts at 15 + 3 x main stat + second stat. */
+const SKILLS = [
+  {id:'melee',    name:'MELEE',         group:'COMBAT',  main:'STR', second:'AGI', what:'BLADES, CLUBS AND BARE HANDS'},
+  {id:'guns',     name:'GUNS',          group:'COMBAT',  main:'PER', second:'AGI', what:'REVOLVERS, RIFLES, SHOTGUNS'},
+  {id:'relic',    name:'RELIC WEAPONS', group:'COMBAT',  main:'PER', second:'INT', what:'OLD-WORLD ENERGY WEAPONS'},
+  {id:'throwing', name:'THROWING',      group:'COMBAT',  main:'AGI', second:'STR', what:'KNIVES, GRENADES, FLASKS'},
+  {id:'kindling', name:'KINDLING',      group:'MAGIC',   main:'INT', second:'PER', what:'FIRE, LIGHTNING, FORCE',     spell:'cinderBolt'},
+  {id:'mending',  name:'MENDING',       group:'MAGIC',   main:'INT', second:'END', what:'HEALING AND WARDS',          spell:'knitFlesh'},
+  {id:'whisper',  name:'WHISPERING',    group:'MAGIC',   main:'CHA', second:'LCK', what:'MIND AND SPIRIT MAGIC',      spell:'dread'},
+  {id:'tinker',   name:'TINKERING',     group:'CRAFT',   main:'INT', second:'AGI', what:'REPAIR AND CRAFT GEAR'},
+  {id:'machine',  name:'MACHINE LORE',  group:'CRAFT',   main:'INT', second:'PER', what:'TERMINALS AND ROBOTS'},
+  {id:'medicine', name:'MEDICINE',      group:'CRAFT',   main:'INT', second:'PER', what:'HEAL WITH SUPPLIES'},
+  {id:'survival', name:'SURVIVAL',      group:'CRAFT',   main:'END', second:'PER', what:'FORAGE, TRAVEL, TRACK'},
+  {id:'speech',   name:'SPEECH',        group:'SOCIAL',  main:'CHA', second:'INT', what:'PERSUADE, LIE, THREATEN'},
+  {id:'barter',   name:'BARTER',        group:'SOCIAL',  main:'CHA', second:'PER', what:'BETTER PRICES'},
+  {id:'sneak',    name:'SNEAK',         group:'ROGUERY', main:'AGI', second:'PER', what:'MOVE UNSEEN, AMBUSH'},
+  {id:'locks',    name:'LOCKS + TRAPS', group:'ROGUERY', main:'PER', second:'AGI', what:'PICK LOCKS, DISARM TRAPS'}
+];
+const SKILL_BY_ID = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+
+/* range 1 = melee. mag = shots before a reload. thrown weapons use a count.
+   look = which weapon picture the hero sprite shows. */
+const WEAPONS = {
+  fists:    {weight:0, icon:null, name:'FISTS',          skill:'melee',    ap:3, dmg:[1,4],   type:'physical', acc:20, range:1, look:'none'},
+  knife:    {weight:0.5, icon:'knife', name:'KNIFE',          skill:'melee',    ap:3, dmg:[3,7],   type:'physical', acc:20, range:1, crit:5, look:'knife'},
+  club:     {weight:3, icon:'club', name:'IRON CLUB',      skill:'melee',    ap:4, dmg:[7,13],  type:'physical', acc:10, range:1, str:5, look:'club'},
+  revolver: {weight:1.5, icon:'gun', name:'REVOLVER',       skill:'guns',     ap:4, dmg:[8,14],  type:'physical', acc:15, range:8, mag:6, ammo:'rounds', look:'revolver'},
+  rifle:    {weight:4, icon:'rifle', name:'LONG RIFLE',     skill:'guns',     ap:5, dmg:[12,20], type:'physical', acc:20, range:14, mag:5, ammo:'rounds', str:5, look:'rifle'},
+  arcPistol:{weight:2, icon:'arc', name:'ARC PISTOL',     skill:'relic',    ap:4, dmg:[9,15],  type:'burn',     acc:15, range:8, mag:10, ammo:'cells', look:'arc'},
+  throwKnife:{weight:0.3, icon:'knife', name:'THROWING KNIFE',skill:'throwing', ap:3, dmg:[4,8],   type:'physical', acc:15, range:5, thrown:true, look:'knife'}
+};
+
+/* look = which torso picture the hero sprite shows. */
+const ARMOURS = {
+  clothes: {icon:'clothes', name:'TRAVEL CLOTHES', physical:0, burn:0, evasion:0,  ward:0,  weight:1,  look:'clothes'},
+  leathers:{icon:'leathers', name:'ROAD LEATHERS',  physical:2, burn:1, evasion:0,  ward:0,  weight:4,  look:'leathers'},
+  plate:   {icon:'plate', name:'SCRAP PLATE',    physical:5, burn:2, evasion:-6, ward:0,  weight:12, look:'plate'},
+  coat:    {icon:'coat', name:'WARDED COAT',    physical:1, burn:2, evasion:0,  ward:10, weight:3,  look:'coat'}
+};
+
+/* Headgear. The rules doc has no helmet numbers yet, so most are cosmetic
+   and the pot helm's +1 is a guess. look = which head picture the hero shows. */
+const HEADS = {
+  none:   {name:'BARE HEAD',       physical:0, burn:0, weight:0,   look:'none'},
+  hat:    {name:'WIDE-BRIM HAT',   physical:0, burn:0, weight:0.3, look:'hat',     icon:'hat',     about:'KEEPS THE SUN AND THE ASH OFF.'},
+  hood:   {name:"DRIFTER'S HOOD",  physical:0, burn:0, weight:0.3, look:'hood',    icon:'hood',    about:'PLAIN CLOTH, DEEP SHADOW.'},
+  goggles:{name:'SALVAGE GOGGLES', physical:0, burn:0, weight:0.2, look:'goggles', icon:'goggles', about:'OLD-WORLD LENSES THAT STILL GLOW.'},
+  potHelm:{name:'IRON POT HELM',   physical:1, burn:0, weight:2,   look:'helm',    icon:'helm',    about:'A COOKING POT BEATEN INTO A HELMET.'}
+};
+
+/* Countable things. ammo:true ones are counted in hero.ammo, the rest in hero.items. */
+const STACKS = {
+  rounds:   {name:'ROUNDS',      weight:0.05, icon:'ammo',    ammo:true, about:'POWDER CARTRIDGES FOR REVOLVERS AND RIFLES.'},
+  cells:    {name:'CHARGE CELL', weight:0.3,  icon:'cell',    ammo:true, about:'REFILLS A RELIC WEAPON TO FULL. RARE.'},
+  bandage:  {name:'BANDAGE',     weight:0.1,  icon:'bandage', about:'HEALS 6-10 HEALTH. COSTS 2 AP IN A FIGHT.'},
+  toolRoll: {name:'TOOL ROLL',   weight:1,    icon:'pouch',   about:'PLIERS, FILES AND WIRE FOR TINKERING. NO USE YET.'},
+  lockpicks:{name:'LOCKPICKS',   weight:0.2,  icon:'pouch',   about:'FOR LOCKS + TRAPS. NO LOCKS IN THIS RUIN YET.'},
+  coin:     {name:'COIN',        weight:0.01, icon:'coin',    about:'STAMPED SCRAP THAT PASSES FOR MONEY. SPEND IT IN TOWN.'}
+};
+
+/* kind: 'attack' rolls to hit like a weapon. 'mind' rolls skill + 20 - Ward.
+   'heal' always works on yourself. */
+const SPELLS = {
+  cinderBolt:{name:'CINDER BOLT', school:'kindling', kind:'attack', ap:4, focus:4, range:8, dmg:[8,14], type:'burn', acc:15,
+              about:'A BOLT OF FIRE. 8-14 BURN DAMAGE, RANGE 8. ROLLS TO HIT WITH KINDLING.'},
+  knitFlesh: {name:'KNIT FLESH',  school:'mending',  kind:'heal',   ap:4, focus:5, range:1, heal:[8,14],
+              about:'HEALS YOU FOR 8-14, PLUS 1 PER 10 MENDING. ALWAYS WORKS. FREE OF AP OUTSIDE A FIGHT.'},
+  dread:     {name:'DREAD',       school:'whisper',  kind:'mind',   ap:4, focus:5, range:6, condition:'frightened', turns:2,
+              about:'FRIGHTENS ONE ENEMY FOR 2 TURNS: IT RUNS AND CANNOT ATTACK. RANGE 6. WHISPERING + 20 - ITS WARD.'}
+};
+
+/* Each origin gives +10 to two skills and the starting gear.
+   head is cosmetic for now: there are no helmet rules yet. */
+const ORIGINS = [
+  {id:'warden',  name:'ROAD WARDEN',    who:'A HIRED GUN WHO KEPT THE TRADE ROADS OPEN', skills:['guns','survival'],
+   weapons:['revolver'], ammo:{rounds:12}, armour:'leathers', head:'hat', items:{}, gear:'REVOLVER, 18 ROUNDS, ROAD LEATHERS'},
+  {id:'salvager',name:'SALVAGER',       who:'A DIGGER IN OLD-WORLD RUINS', skills:['tinker','relic'],
+   weapons:['arcPistol'], ammo:{cells:1}, armour:'clothes', head:'goggles', items:{toolRoll:1}, gear:'ARC PISTOL, 1 SPARE CELL, TOOL ROLL'},
+  {id:'fighter', name:'PIT FIGHTER',    who:'A BRAWLER FROM THE FIGHTING RINGS', skills:['melee','throwing'],
+   weapons:['club','throwKnife'], ammo:{}, knives:3, armour:'leathers', head:'none', items:{}, gear:'IRON CLUB, 3 THROWING KNIVES, ROAD LEATHERS'},
+  {id:'witch',   name:'HEDGE WITCH',    who:'A VILLAGE HEALER WITH HALF-TAUGHT MAGIC', skills:['mending','medicine'],
+   weapons:['knife'], ammo:{}, armour:'coat', head:'hood', items:{bandage:3}, gear:'KNIFE, WARDED COAT, 3 BANDAGES'},
+  {id:'broker',  name:'CARAVAN BROKER', who:'A TRADER WHO TALKS FIRST', skills:['barter','speech'],
+   weapons:['revolver'], ammo:{rounds:0}, armour:'clothes', head:'none', items:{coin:60}, gear:'REVOLVER, 6 ROUNDS, EXTRA COIN'},
+  {id:'shade',   name:'SHADE',          who:'A THIEF AND SECOND-STOREY WORKER', skills:['sneak','locks'],
+   weapons:['knife'], ammo:{}, armour:'leathers', head:'hood', items:{lockpicks:1}, gear:'KNIFE, LOCKPICKS, ROAD LEATHERS'}
+];
+
+/* Perks: one is chosen at every third level. This list is a first draft.
+   need: a stat minimum {stat:'END', value:6}, or a skill minimum where any one
+   of the listed skills will do. mods: numbers added in refreshCharacter().
+   hp: max health added once. Perks with neither are checked where they apply. */
+const PERKS = [
+  {id:'hardToKill',    name:'HARD TO KILL',    need:null,                                 hp:10, about:'+10 MAX HEALTH.'},
+  {id:'thickHide',     name:'THICK HIDE',      need:{stat:'END', value:6},                mods:{physical:1, burn:1}, about:'+1 PHYSICAL AND +1 BURN ARMOUR, WHATEVER YOU WEAR.'},
+  {id:'fleet',         name:'FLEET',           need:{stat:'AGI', value:7},                mods:{ap:1}, about:'+1 ACTION POINT EVERY TURN.'},
+  {id:'quickHands',    name:'QUICK HANDS',     need:{stat:'AGI', value:6},                about:'RELOADING, SWAPPING WEAPONS AND BANDAGING COST 1 AP INSTEAD OF 2.'},
+  {id:'steadyAim',     name:'STEADY AIM',      need:{skills:['guns','relic'], value:60},  about:'+5 TO HIT WITH GUNS AND RELIC WEAPONS. AIMED SHOTS WITH THEM GAIN ANOTHER +10 CRITICAL.'},
+  {id:'ringVeteran',   name:'RING VETERAN',    need:{skills:['melee'], value:60},         mods:{meleeBonus:2}, about:'+2 MELEE DAMAGE, AND +1 TO THROWN WEAPONS.'},
+  {id:'deepWell',      name:'DEEP WELL',       need:{stat:'INT', value:6},                mods:{maxFocus:10, focusRegen:1}, about:'+10 MAX FOCUS AND +1 FOCUS RECOVERY.'},
+  {id:'charmedLife',   name:'CHARMED LIFE',    need:{stat:'LCK', value:7},                mods:{crit:5, luckyDodge:5}, about:'+5% CRITICAL CHANCE AND +5% LUCKY DODGE.'},
+  {id:'packMule',      name:'PACK MULE',       need:{stat:'STR', value:6},                mods:{carry:15}, about:'+15 KG CARRY WEIGHT.'},
+  {id:'wayfarer',      name:'WAYFARER',        need:{skills:['survival'], value:50},      about:'TRAVEL A QUARTER FASTER ON THE WORLD MAP, WITH HALF AS MANY RANDOM ENCOUNTERS.'},
+  {id:'blightHardened',name:'BLIGHT-HARDENED', need:{stat:'END', value:5},                mods:{blightRes:30}, about:'+30% BLIGHT RESISTANCE.'},
+  {id:'fieldMedic',    name:'FIELD MEDIC',     need:{skills:['medicine','mending'], value:50}, about:'BANDAGES AND KNIT FLESH HEAL 4 MORE.'}
+];
+const PERK_BY_ID = Object.fromEntries(PERKS.map(p => [p.id, p]));
+
+const ENEMIES = {
+  ashHound:{name:'ASH HOUND', hp:25, ap:8, evasion:12, armour:{physical:0, burn:0}, ward:10,
+    AGI:7, PER:6, LCK:3,
+    notice:7,                       // (guess) tiles at which it spots you
+    attack:{name:'BITE', skill:50, ap:3, dmg:[4,8], type:'physical', acc:15, crit:3, range:1},
+    xp:40}                          // (guess)
+};
+
+const RANDOM_NAMES = ['MARA','JONAH','WREN','CASS','ODELL','TAMSIN','BRAM','ISOLDE','RHETT','NELL','CORBIN','SABLE'];
+/* Cosmetic choices. Values are palette colour names: [light, shade]. */
+const SKIN_TONES = [['s2','s1'],['s1','l3'],['l3','l2']];
+const HAIR_COLOURS = [['l2','l1'],['r3','r2'],['b3','b2'],['c4','c3'],['u3','u1']];
