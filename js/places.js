@@ -2,9 +2,10 @@
    More areas for the wider Reach, added to AREAS from map.js. Same format:
    a ground grid, an object grid, and tables saying what the letters hold.
    Extra ground:   c cave rock   v vault plating
-   Extra objects:  t tent   f campfire   S rock pillar   d dead console   q stone coffin
+   Extra objects:  t tent   f campfire   S rock pillar   d old-world console   q stone coffin
    Enemies:        h ash hound   y blight hound   v reaver   g reaver gunner   z cinder wight   e rust sentry
    A loot entry can carry lock:N. It then needs lockpicks and Locks + Traps N to open.
+   A 'd' loot entry with machine:N makes the consoles usable with Machine Lore N (useConsole in play.js).
    A key like 'L@11,1' gives the container at column 11, row 1 its own loot. */
 const rows14 = line => Array(MAP_N).fill(line);
 Object.assign(AREAS, {
@@ -86,6 +87,7 @@ archive:{ id:'archive', name:'THE QUIET ARCHIVE',
 "#.....d.......",
 "#............."],
   loot:{
+    d:{ name:'OLD-WORLD CONSOLE', machine:40, items:() => [] },          // machine: the Machine Lore it takes to use (play.js)
     'L@11,1':{ name:'ARCHIVE STRONGBOX', lock:60, items:() => [makeStack('core', 1), makeWeapon('arcPistol'), makeStack('cells', 3)] },
     L:{ name:'STAFF LOCKER',   lock:35, items:() => [makeArmour('coat'), makeStack('scrap', 3), makeStack('cells', 1), makeStack('coin', 25)] },
     c:{ name:'SUPPLY CRATE',   items:() => [makeStack('rounds', 12), makeStack('bandage', 2), makeStack('scrap', 2)] }

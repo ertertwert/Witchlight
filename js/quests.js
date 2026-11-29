@@ -75,7 +75,32 @@ const QUESTS = {
                                               : 'FETCH MERE TAR FROM THE TAR WORKS, NORTH-EAST OF SALTMOUTH BY THE BLACK MERE: ' + stackCount(ch, 'tar') + ' OF 4.',
     ready:(q, ch) => stackCount(ch, 'tar') >= 4,
     take:{ tar:4 },
-    reward:{ coin:60, xp:120, recipe:'platedJerkin' } }
+    reward:{ coin:60, xp:120, recipe:'platedJerkin' } },
+  /* ----- optional work, offered only to someone with the skill for it (the "gate" in town.js) ----- */
+  fever:{ name:'SALT FEVER', giver:'HOB',
+    goal:(q, ch) => QUESTS.fever.ready(q, ch) ? 'BRING THE MEDICINE TO HOB AT THE DRY DOCK IN SALTMOUTH.'
+      : 'HOB NEEDS MEDICINE FOR THE FEVER WARD. YOU CAN BREW BOTH: ASHBLOOM SALVE ' + Math.min(3, stackCount(ch, 'salve')) + ' OF 3, ASHBLOOM TEA ' + Math.min(2, stackCount(ch, 'tea')) + ' OF 2.',
+    ready:(q, ch) => stackCount(ch, 'salve') >= 3 && stackCount(ch, 'tea') >= 2,
+    take:{ salve:3, tea:2 },
+    reward:{ coin:140, xp:220, items:() => [makeStack('tonic', 2)] } },
+  coils:{ name:'A VOICE IN THE WIRES', giver:'HARROW VESSA',
+    start(){ Game.known.archive = true; },
+    goal:() => Game.flags.console_archive ? 'TELL HARROW VESSA IN CINDERFORD WHAT THE CONSOLE SAID.'
+      : 'WAKE ONE OF THE CONSOLES IN THE QUIET ARCHIVE, SOUTH OF LASTLIGHT. IT TAKES MACHINE LORE 40. CLICK A CONSOLE WHEN NOTHING IS SHOOTING AT YOU.',
+    ready:() => !!Game.flags.console_archive,
+    reward:{ coin:150, xp:250, items:() => [makeStack('cells', 4)] } },
+  treaty:{ name:'THE ROAD PACT', giver:'REEVE HALDA',
+    start(){ Game.known.saltmouth = true; },
+    goal:(q) => q.count ? 'CAPTAIN VALE AGREED. BRING HIS ANSWER TO REEVE HALDA IN CINDERFORD.'
+      : 'CARRY REEVE HALDA\'S TERMS TO CAPTAIN VALE IN SALTMOUTH, ON THE SOUTH SHORE, AND TALK HIM INTO THEM.',
+    ready:(q) => q.count > 0,
+    reward:{ coin:150, xp:250 } },
+  debt:{ name:'A DEBT IN SALT', giver:'TILDA VANE',
+    start(){ Game.known.saltmouth = true; },
+    goal:(q) => q.count ? 'MOTHER BRINE PAID UP. TELL TILDA VANE IN LASTLIGHT.'
+      : 'MOTHER BRINE IN SALTMOUTH OWES TILDA FOR A WAGON OF GOODS. GO AND HAGGLE IT OUT OF HER.',
+    ready:(q) => q.count > 0,
+    reward:{ coin:90, xp:180, items:() => [makeStack('cells', 2)] } }
 };
 
 /* ---------- rules ---------- */
@@ -116,10 +141,13 @@ function completeQuest(id, extraCoin = 0){
 }
 /* The two talk options every quest giver needs: one to hear the offer, one to report back.
    ask: the option that leads to the offer line. report: the option shown while the quest is open.
-   waiting: what they say if you are not finished. thanks: what they say when you are. */
-function questOptions(id, { ask, offer, report, waiting, thanks }){
+   waiting: what they say if you are not finished. thanks: what they say when you are.
+   gate: optional. The quest is only offered to a hero who meets it. */
+function questOptions(id, { ask, offer, report, waiting, thanks, gate }){
   return [
-    { label:ask, to:offer, show:() => !questState(id) },
+    /* gate: a stat or skill you need before they will even offer it, like { skill:'medicine', value:45 } */
+    gate ? { label:'[' + needText(gate) + '] ' + ask, to:offer, show:() => !questState(id), off:ch => meetsNeed(ch, gate) ? null : 'TOO LOW' }
+         : { label:ask, to:offer, show:() => !questState(id) },
     { label:report, show:() => questOpen(id),
       run:() => questReady(id) ? thanks + ' ' + completeQuest(id) : waiting }
   ];

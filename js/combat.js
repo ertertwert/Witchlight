@@ -26,7 +26,7 @@ function newWorld(ch, area, clock, arrive){
       world.objects[j].push(type);
       if (type) world.statics.push({ i, j, type, code: ch2 });
       const loot = area.loot && (area.loot[ch2 + '@' + i + ',' + j] || area.loot[ch2]);
-      if (loot) world.containers.push({ i, j, code:ch2, name:loot.name, items:loot.items(), lock:loot.lock || 0 });
+      if (loot) world.containers.push({ i, j, code:ch2, name:loot.name, items:loot.items(), lock:loot.lock || 0, machine:loot.machine || 0 });
       if (ch2 === 'H') world.entry = { i, j };
       if (type && type.stairs) world.stairs[ch2] = { i, j };
       if (ENEMY_CODES[ch2]) world.enemies.push(newEnemy(ENEMIES[ENEMY_CODES[ch2]], i, j));
@@ -111,7 +111,9 @@ async function heroWalk(world, path){
   if (stairs) takeStairs(world, stairs);          // worldmap.js
 }
 const PACK_RANGE = 4;             // (guess) hounds this close to an alerted one join its fight
-const notices = (world, e) => tileDist(e, world.hero) <= e.def.notice && hasLineOfSight(world, e, world.hero);
+/* Sneak shortens how far away an enemy notices you: one tile for every 40 points, never below 2. (guess) */
+const noticeRange = (world, e) => Math.max(2, e.def.notice - Math.floor(world.hero.skills.sneak / 40));
+const notices = (world, e) => tileDist(e, world.hero) <= noticeRange(world, e) && hasLineOfSight(world, e, world.hero);
 function enemyNotices(world){ return world.enemies.some(e => e.alive && notices(world, e)); }
 
 /* ---------- turn order ---------- */

@@ -202,13 +202,14 @@ const ENEMIES = {
     attack:{name:'BURNING TOUCH', skill:60, ap:3, dmg:[6,12], type:'burn', acc:15, crit:3, range:1},
     xp:90},
   sentry:{name:'RUST SENTRY', hp:38, ap:6, evasion:6, armour:{physical:5, burn:1}, ward:50,
-    AGI:4, PER:6, LCK:2, notice:6, dies:'LOCKS UP AND TOPPLES.',
+    AGI:4, PER:6, LCK:2, notice:6, machine:true, dies:'LOCKS UP AND TOPPLES.',
     look:{armour:'plate', head:'helm', weapon:'arc', skin:0, hair:3, tone:['c3','c1']},
     attack:{name:'ARC BOLT', skill:55, ap:4, dmg:[7,12], type:'burn', acc:15, crit:3, range:8},
     xp:90},
-  /* tint: which colours the hound picture is drawn in (HOUND_TINTS in art.js). noHide: nothing worth skinning. */
+  /* tint: which colours the hound picture is drawn in (HOUND_TINTS in art.js). noHide: nothing worth skinning.
+     machine: an old-world console can order it to stand down (useConsole in play.js). boss: it only loses half its health. */
   rustHound:{name:'RUST HOUND', hp:32, ap:7, evasion:8, armour:{physical:3, burn:1}, ward:40,
-    AGI:6, PER:6, LCK:2, notice:6, hound:true, noHide:true, tint:'rust', dies:'SEIZES UP AND FALLS APART.',
+    AGI:6, PER:6, LCK:2, notice:6, hound:true, noHide:true, machine:true, tint:'rust', dies:'SEIZES UP AND FALLS APART.',
     attack:{name:'IRON BITE', skill:58, ap:3, dmg:[6,11], type:'physical', acc:15, crit:3, range:1},
     xp:75},
   glassStalker:{name:'GLASS STALKER', hp:28, ap:9, evasion:20, armour:{physical:0, burn:3}, ward:20,
@@ -237,7 +238,7 @@ const ENEMIES = {
     attack:{name:'BURNING BLADE', skill:72, ap:3, dmg:[9,16], type:'burn', acc:20, crit:6, range:1},
     xp:350},
   forgeHulk:{name:'FORGE HULK', hp:120, ap:6, evasion:2, armour:{physical:7, burn:4}, ward:60,
-    AGI:3, PER:5, LCK:2, notice:6, dies:'GRINDS TO A HALT, VENTING STEAM.',
+    AGI:3, PER:5, LCK:2, notice:6, machine:true, boss:true, dies:'GRINDS TO A HALT, VENTING STEAM.',
     look:{armour:'plate', head:'helm', weapon:'club', skin:0, hair:3, tone:['r3','r1']},
     attack:{name:'FORGE HAMMER', skill:68, ap:4, dmg:[12,20], type:'physical', acc:10, crit:4, range:1},
     xp:350}

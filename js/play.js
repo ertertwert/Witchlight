@@ -48,6 +48,7 @@ async function openContainer(w, box, path){
   if (path.length) await heroWalk(w, path);
   if (w.mode !== 'explore' || tileDist(w.hero, box) > 1 || w.busy) return;
   if (box.code === '%'){ openStash(w, box); return; }                 // home.js
+  if (box.code === 'd'){ useConsole(w, box); return; }
   if (box.lock){
     const why = lockBlocker(w.hero, box);
     if (why){ playSound('locked'); say(w, 'THE ' + box.name + ' IS LOCKED. ' + why + '.', 'h3'); return; }
@@ -55,6 +56,30 @@ async function openContainer(w, box, path){
   }
   playSound('open');
   Loot.container = box; App.overlay = 'loot';
+}
+/* An old-world console. With enough Machine Lore you can give it one order:
+   every ordinary machine on this floor shuts down for good, and a great machine
+   (a boss) loses half its health. You get half the XP of each machine stopped.
+   A floor obeys once: after that all its consoles are dark. (guess) */
+const CONSOLE_XP = 60;
+function useConsole(w, box){
+  const ch = w.hero;
+  if (!box.machine){ say(w, 'THE CONSOLE IS DARK. IT HAS DONE ALL IT WILL DO.', 'c4'); return; }
+  if (ch.skills.machine < box.machine){
+    playSound('locked'); say(w, 'THE CONSOLE ASKS A QUESTION YOU CANNOT READ. NEEDS MACHINE LORE ' + box.machine + ' (YOURS ' + ch.skills.machine + ').', 'h3'); return; }
+  for (const c of w.containers) if (c.code === 'd') c.machine = 0;      // one order per floor: every console here goes dark
+  playSound('zap');
+  let xp = CONSOLE_XP, stopped = 0, hurtBoss = null;
+  for (const e of w.enemies) if (e.alive && e.def.machine){
+    if (e.def.boss){ e.hp = Math.ceil(e.hp / 2); hurtBoss = e; }
+    else { e.alive = false; e.hp = 0; stopped++; xp += e.def.xp >> 1; questEvent('kill', e); }
+  }
+  Game.flags['console_' + w.area.id] = true;         // quests can ask whether a place's console has been woken
+  const up = grantXp(ch, xp);
+  say(w, 'YOU WAKE THE CONSOLE AND GIVE IT ONE ORDER: STAND DOWN. '
+    + (stopped ? stopped + (stopped > 1 ? ' MACHINES' : ' MACHINE') + ' ON THIS FLOOR SHUT DOWN FOR GOOD. ' : '')
+    + (hurtBoss ? 'THE ' + hurtBoss.name + ' SHUDDERS AS ITS FURNACE VENTS: HALF ITS HEALTH IS GONE. ' : '')
+    + (!stopped && !hurtBoss ? 'NOTHING ON THIS FLOOR IS LISTENING. ' : '') + '+' + xp + ' XP.' + (up ? ' YOU REACH LEVEL ' + ch.level + '!' : ''), 'm2');
 }
 /* A locked container needs lockpicks and enough Locks + Traps. Returns what is missing, or null. */
 function lockBlocker(ch, box){
@@ -106,6 +131,8 @@ function hoverHint(w, h){
   if (!h) return null;
   if (h.type === 'talk') return h.npc.name + ', ' + h.npc.person.role + ': CLICK TO TALK';
   if (h.type === 'loot' && h.box.code === '%') return Game.flags.home ? 'YOUR STRONGBOX: CLICK TO STORE THINGS OR SLEEP' : 'A HOUSE FOR SALE. ASK WARDEN OSK AT THE GATE';
+  if (h.type === 'loot' && h.box.code === 'd') return h.blocked ? 'OLD-WORLD CONSOLE: FINISH THE FIGHT FIRST' : !h.box.machine ? 'OLD-WORLD CONSOLE: DARK'
+    : 'OLD-WORLD CONSOLE: ' + (w.hero.skills.machine < h.box.machine ? 'NEEDS MACHINE LORE ' + h.box.machine + ' (YOURS ' + w.hero.skills.machine + ')' : 'CLICK TO ORDER THE MACHINES HERE TO STAND DOWN');
   if (h.type === 'loot' && h.box.lock && !h.blocked) return h.box.name + ': LOCKED. ' + (lockBlocker(w.hero, h.box) || 'CLICK TO PICK THE LOCK');
   if (h.type === 'loot') return h.box.name + (h.blocked ? ': FINISH THE FIGHT FIRST' : h.box.items.length ? ': CLICK TO OPEN' : ': EMPTY');
   if (h.type === 'move' && h.exit && !h.tooFar) return w.mode === 'combat' ? 'BREAK AWAY: ' + h.path.length + ' AP, IF NO ENEMY IS NEXT TO YOU' : 'LEAVE FOR THE WORLD MAP';
@@ -166,7 +193,7 @@ function drawWorld(w, ox, oy, hover){
   for (const t of things) stamp(t.sprite(), t.x, t.y, t.flip);
 
   /* a glint over containers that still hold something */
-  for (const box of w.containers) if (box.items.length && !box.lock && box.code !== '%' && (performance.now() / 350 | 0) % 3){
+  for (const box of w.containers) if (box.items.length && !box.lock && box.code !== '%' && box.code !== 'd' && (performance.now() / 350 | 0) % 3){
     const [x, y] = tilePos(box.i, box.j), top = oy + y - (box.code === 'L' ? 28 : box.code === 'c' ? 20 : 12);
     px(ox + x, top, 'b3'); px(ox + x - 1, top + 1, 'b3'); px(ox + x + 1, top + 1, 'b3'); px(ox + x, top + 2, 'b3'); px(ox + x, top + 1, 'w');
   }

@@ -87,6 +87,10 @@ function resolveAttack(atk, def){
   return r;
 }
 
+/* A requirement used by talk options and quests: {stat:'INT', value:7} or {skill:'speech', value:50}. */
+const needText = need => (need.stat ? STATS[need.stat].name : SKILL_BY_ID[need.skill].name) + ' ' + need.value;
+const meetsNeed = (ch, need) => (need.stat ? ch.stats[need.stat] : ch.skills[need.skill]) >= need.value;
+
 /* Hard-mode option: Blight a spell leaves in its caster. (guess) */
 function blightFromSpell(spell, blightRes){
   return Math.max(1, Math.round(spell.focus * (100 - blightRes) / 100));

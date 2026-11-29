@@ -134,6 +134,10 @@ function encounterChance(ch, danger){
 }
 const encounterFortune = ch => 10 + ch.stats.LCK * 4;        // % of encounters that go your way (rules doc)
 const spotChance = ch => clamp(30 + ch.stats.PER * 6, 5, 95);  // % to see trouble first (guess)
+/* Ways out of an ambush other than fighting. n is how many of them there are. All (guess). */
+const REAVER_TOLL = 30, TALK_XP = 25;                          // coin per reaver to be let past; XP per reaver talked down
+const talkChance = (ch, n) => clamp(ch.skills.speech + ch.stats.CHA * 3 - 25 - n * 10, 5, 95);
+const slipChance = (ch, n) => clamp(ch.skills.sneak + ch.stats.AGI * 2 - 15 - n * 10, 5, 95);
 
 /* Quickest route by travel time. Returns the cells to walk through, or null. */
 function worldPath(from, to){
@@ -211,8 +215,31 @@ function randomEncounter(asleep){
   if (!asleep && d100() <= spotChance(ch))
     showEvent(name + ' AHEAD', 'YOU SPOT ' + n + ' ' + name + ' BEFORE THEY NOTICE YOU. YOU COULD FIGHT, OR SLIP AWAY UNSEEN.', [
       { label:'FIGHT', run:() => enterEncounter(foes, false) }, { label:'SLIP AWAY' }]);
-  else { playSound('alarm'); showEvent('AMBUSH!', (asleep ? sound : '') + n + ' ' + name + ' COME OUT OF THE DUST BEFORE YOU CAN REACT.', [
-      { label:'FIGHT', run:() => enterEncounter(foes, true) }]); }
+  else {
+    /* Caught in the open. People can be talked down or paid off; beasts can only be slipped (not if they woke you). */
+    playSound('alarm');
+    const fight = { label:'FIGHT', run:() => enterEncounter(foes, true) }, buttons = [fight];
+    const failed = (title, line) => showEvent(title, line, [fight]);
+    let more = '';
+    if (name === 'REAVERS'){
+      const chance = talkChance(ch, n), toll = REAVER_TOLL * n;
+      more = ' YOUR COIN OR YOUR HIDE, THEY SAY: ' + toll + ' COIN. YOUR SPEECH AND CHARISMA GIVE YOU A ' + chance + '% CHANCE TO TALK THEM DOWN.';
+      buttons.push({ label:'TALK ' + chance + '%', run(){
+          if (d100() > chance){ failed('WORDS FAIL', 'THE BIG ONE LAUGHS, AND THEN NOBODY IS LAUGHING.'); return; }
+          const xp = TALK_XP * n, up = grantXp(ch, xp);
+          showEvent('THEY BACK DOWN', 'YOU TELL THEM WHO YOU ARE, WHAT YOU HAVE KILLED, AND HOW LITTLE YOU CARRY THAT IS WORTH DYING FOR. THEY DECIDE YOU ARE RIGHT. +' + xp + ' XP.' + (up ? ' YOU REACH LEVEL ' + ch.level + '!' : ''), [{ label:'WALK ON' }]); } });
+      buttons.push({ label:'PAY ' + toll, disabled: stackCount(ch, 'coin') < toll, run(){
+          setStack(ch, 'coin', stackCount(ch, 'coin') - toll); refreshCharacter(ch); playSound('coin');
+          say(world, 'YOU PAY THE REAVERS ' + toll + ' COIN AND THEY LET YOU PASS.', 'c4'); } });
+    } else if (!asleep){
+      const chance = slipChance(ch, n);
+      more = ' YOUR SNEAK GIVES YOU A ' + chance + '% CHANCE TO BACK AWAY BEFORE THEY CLOSE.';
+      buttons.push({ label:'SNEAK OFF ' + chance + '%', run(){
+          if (d100() > chance){ failed('TOO SLOW', 'A STONE TURNS UNDER YOUR HEEL. EVERY HEAD COMES ROUND AT ONCE.'); return; }
+          say(world, 'YOU BACK AWAY DOWNWIND, ONE SLOW STEP AT A TIME, AND THE ' + name + ' LOSE YOU.', 'c4'); } });
+    }
+    showEvent('AMBUSH!', (asleep ? sound : '') + n + ' ' + name + ' COME OUT OF THE DUST BEFORE YOU CAN REACT.' + more, buttons);
+  }
   return true;                           // true: it came to blows (or could have)
 }
 function showEvent(title, textLine, buttons){ WorldMap.event = { title, text:textLine, buttons }; }

@@ -4,6 +4,7 @@
 
    Extra ground:   n salt crust
    Extra objects:  > stairs down   < stairs up
+                   d console: with enough Machine Lore it shuts down the machines on its floor (useConsole in play.js)
    Enemies:        u rust hound   k glass stalker   n bone warden   a reaver brute
                    1 reaver chief   2 the Hollow King   3 the forge hulk
 
@@ -181,6 +182,7 @@ foundry1:{ id:'foundry1', name:'THE SUNKEN FOUNDRY', floor:'THE CASTING FLOOR', 
 "#.....#.....>.",
 "#.....#......."],
   loot:{
+    d:{ name:'OLD-WORLD CONSOLE', machine:45, items:() => [] },
     L:{ name:'SHIFT LOCKER', lock:45, items:() => [makeStack('cells', 2), makeStack('scrap', 3), makeStack('tar', 2)] },
     c:{ name:'PARTS CRATE',  items:() => [makeStack('rounds', 10), makeStack('bandage', 2), makeStack('scrap', 2)] }
   }},
@@ -203,6 +205,7 @@ foundry2:{ id:'foundry2', name:'THE SUNKEN FOUNDRY', floor:'THE GALLERIES', stai
 "#.......#...>.",
 "#............."],
   loot:{
+    d:{ name:'OLD-WORLD CONSOLE', machine:55, items:() => [] },
     L:{ name:"OVERSEER'S LOCKER", lock:55, items:() => [makeWeapon('scattergun'), makeStack('rounds', 12), makeStack('scrap', 3)] },
     c:{ name:'COOLANT CRATE',     items:() => [makeStack('cells', 1), makeStack('salve', 1), makeStack('tar', 1)] }
   }},
@@ -225,6 +228,7 @@ foundry3:{ id:'foundry3', name:'THE SUNKEN FOUNDRY', floor:'THE HEART', stairs:{
 "#.............",
 "#............."],
   loot:{
+    d:{ name:'FURNACE CONSOLE', machine:70, items:() => [] },            // a boss only loses half its health to a console
     L:{ name:'THE FURNACE HOUSING', items:() => [makeStack('heart', 1), makeWeapon('arcLance'), makeStack('cells', 3)] },
     c:{ name:'INGOT CRATE',         items:() => [makeStack('scrap', 4), makeStack('coin', 60), makeStack('cells', 1)] }
   }},

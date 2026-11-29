@@ -33,7 +33,7 @@ function packWorld(w){
   return {
     enemies: w.enemies.map(e => ({ id:enemyId(e.def), i:e.i, j:e.j, hp:e.hp, alive:e.alive })),
     npcs: w.npcs.map(n => ({ id:n.id, i:n.i, j:n.j })),
-    containers: w.containers.map(c => ({ i:c.i, j:c.j, code:c.code, name:c.name, items:c.items, lock:c.lock || 0, dropped:!!c.dropped }))
+    containers: w.containers.map(c => ({ i:c.i, j:c.j, code:c.code, name:c.name, items:c.items, lock:c.lock || 0, machine:c.machine || 0, dropped:!!c.dropped }))
   };
 }
 /* Build the place fresh from its map, then put back what the save remembers. */

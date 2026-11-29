@@ -105,6 +105,25 @@ function sleepInBed(w, cost){
    teaches: skills this person will train you in for coin. The talk panel adds
           the "CAN YOU TEACH ME?" option by itself (see training, further down).
    late:  dear late-game gear added to their shop (see shopStock). */
+/* Hand out a small reward and return a line listing it, like "(+40 COIN, +50 XP)".
+   r: { coin, xp, items (a function), skill and up (a skill raised by "up" points), cure (Blight eased) }. */
+function giveReward(ch, r){
+  const got = [];
+  if (r.coin){ payCoin(ch, r.coin); got.push('+' + r.coin + ' COIN'); }
+  for (const item of r.items ? r.items() : []){ takeItem(ch, item); got.push(itemName(item)); }
+  if (r.skill){ ch.skills[r.skill] = Math.min(SKILL_MAX, ch.skills[r.skill] + r.up); got.push(SKILL_BY_ID[r.skill].name + ' +' + r.up); }
+  if (r.cure && ch.blight){ addBlight(ch, -Math.min(r.cure, ch.blight)); got.push('BLIGHT EASED'); }
+  if (r.xp){ const levels = grantXp(ch, r.xp); got.push('+' + r.xp + ' XP'); if (levels) got.push('LEVEL ' + ch.level + '!'); }
+  return '(' + got.join(', ') + ')';
+}
+/* Something only a hero with the right stat or skill can say, once. The option shows
+   its requirement in brackets, like "[INTELLIGENCE 7] ...", and is greyed out if you
+   fall short. flag: the name it is remembered under in Game.flags once said.
+   need: { stat:'INT', value:7 } or { skill:'speech', value:50 }. All rewards (guess). */
+function checkOption(flag, need, label, reply, reward){
+  return { label:'[' + needText(need) + '] ' + label, show:() => !Game.flags[flag], off:ch => meetsNeed(ch, need) ? null : 'TOO LOW',
+    run(w){ Game.flags[flag] = true; playSound('quest'); return reply + ' ' + giveReward(w.hero, reward); } };
+}
 const HIRE_COST = 80, EMBER_COST = 120;      // (guess) coin to hire a sellsword, and a cinder-singer
 const HOME_COST = 600;                       // (guess) coin for the house in Lastlight (home.js)
 const SPEECH_FOR_BONUS = 45;      // (guess) Speech needed to talk Jory into paying more
@@ -118,6 +137,8 @@ const PEOPLE = {
             waiting:'THE PACK IS NOT THIN ENOUGH YET. FIVE, I SAID. I CAN STILL HEAR THEM AT NIGHT.',
             thanks:'FIVE FEWER THROATS HOWLING AT MY WALL. THE COUNCIL PAYS ITS DEBTS. HERE.' }),
           { label:'IS THERE A HOUSE TO BE HAD HERE?', to:'house', show:() => !Game.flags.home },
+          checkOption('said_osk', { stat:'PER', value:7 }, 'FRESH BOOT PRINTS UNDER YOUR NORTH WALL.',
+            'SHOW ME. REAVER SCOUTS, TWO NIGHTS OLD, AND I WALKED PAST THEM TWICE. THE COUNCIL PAYS FOR SHARP EYES.', { coin:40, xp:50 }),
           { label:'GOODBYE.', leave:true }] },
       house:{ text:'THE OLD GATEHOUSE IN THE SOUTH CORNER, ACROSS FROM THE KETTLE. LOW WALLS, A DRY BED AND AN IRON STRONGBOX NOBODY HAS THE KEY TO BUT ME. ' + HOME_COST + ' COIN TO THE COUNCIL AND THE KEY IS YOURS.',
         options:[{ label:'I WILL TAKE IT.', cost:() => HOME_COST, then:'start',
@@ -136,8 +157,15 @@ const PEOPLE = {
                  makeStack('rounds', 40), makeStack('cells', 3), makeStack('bandage', 6), makeStack('lockpicks', 1),
                  makeStack('toolRoll', 1), makeStack('scrap', 6), makeStack('rags', 6), makeStack('ashbloom', 2), makeWeapon('hatchet'), makeStack('tea', 2)],
     lines:{
+      debt:{ text:'ONE. MOTHER BRINE IN SALTMOUTH TOOK A WAGON OF MY GOODS ON CREDIT AND HAS BEEN COUNTING IT OUT EVER SINCE. YOU HAGGLE LIKE YOU WERE BORN AT A STALL. GET HER TO SETTLE AND NINETY OF IT IS YOURS.',
+        options:[acceptOption('debt', 'I WILL COLLECT.', 'SHE WILL OFFER YOU TEA FIRST. DRINK IT. THEN DO NOT MOVE UNTIL SHE PAYS.'), { label:'NOT NOW.', to:'start' }] },
       start:{ text:'EVERYTHING ON THIS TABLE WAS DUG UP, TRADED FOR OR LEFT BEHIND BY SOMEONE WHO NO LONGER NEEDS IT. LOOK ALL YOU LIKE.',
-        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'HOW ARE YOUR PRICES SET?', to:'prices' }, { label:'GOODBYE.', leave:true }] },
+        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'HOW ARE YOUR PRICES SET?', to:'prices' }, ...questOptions('debt', { ask:'ANYONE OWE YOU MONEY?', offer:'debt', report:'ABOUT THE SALT-WIFE\'S DEBT.', gate:{ skill:'barter', value:50 },
+            waiting:'SHE HAS NOT PAID YET. MOTHER BRINE, IN SALTMOUTH. DO NOT LET HER PAY YOU IN FISH.',
+            thanks:'IN FULL? WITH INTEREST? I HAVE BEEN WRITING TO THAT WOMAN FOR A YEAR. YOUR CUT, AS PROMISED.' }),
+          checkOption('said_tilda', { stat:'INT', value:7 }, 'YOUR LEDGER IS OUT BY A WAGON-LOAD.',
+            'SHOW ME. THAT WEASEL OF A CARTER HAS BEEN SKIMMING ME SINCE SPRING. TAKE THESE, WITH MY THANKS.', { items:() => [makeStack('cells', 2)], xp:50 }),
+          { label:'GOODBYE.', leave:true }] },
       prices:{ text:'BY HOW WELL YOU HAGGLE. A SHARP TONGUE PAYS LESS AND SELLS FOR MORE. YOURS LOOKS TO BE WORTH ABOUT WHAT I AM OFFERING.' }
     } },
   ashlock:{ name:'BROTHER ASHLOCK', role:'BLIGHTWRIGHT', look:{ armour:'coat', head:'hood', weapon:'none', skin:2, hair:3 },
@@ -153,6 +181,8 @@ const PEOPLE = {
           ...questOptions('glass', { ask:'CAN I HELP WITH YOUR WORK?', offer:'glass', report:'ABOUT THE BARROW GLASS.',
             waiting:'TWO SHARDS, FROM THE BARROW ITSELF. THE CRATE THE OLD PILGRIMS LEFT THERE SHOULD STILL HOLD SOME.',
             thanks:'IT STILL HUMS. GOOD. TAKE THESE TONICS, AND WATCH MY HANDS: THIS IS HOW THEY ARE MADE.' }),
+          checkOption('said_ashlock', { stat:'INT', value:7 }, 'DRAW THE BLIGHT FROM THE FEET, NOT THE ARM.',
+            'HM. FORTY YEARS AT THIS AND A STRANGER SEES IT FIRST. I WILL TRY IT. HERE, FOR THE LESSON.', { items:() => [makeStack('tonic', 2)], xp:60 }),
           { label:'GOODBYE.', leave:true }] },
       glass:{ text:'MY TONICS NEED BARROW GLASS, AND MY KNEES NO LONGER NEED THE BARROW. BRING ME TWO SHARDS FROM THE RING OF STONES IN THE NORTH AND I WILL TEACH YOU THE BREWING OF IT.',
         options:[acceptOption('glass', 'I WILL FETCH THEM.', 'WALK QUICKLY THROUGH THE GLOWING GROUND. IT DOES NOT LIKE VISITORS.'), { label:'NOT NOW.', to:'start' }] },
@@ -199,11 +229,18 @@ const PEOPLE = {
     stock:() => [makeWeapon('rifle'), makeWeapon('scattergun'), makeWeapon('arcPistol'), makeWeapon('club'), makeArmour('coat'), makeArmour('plate'), makeHead('hat'),
                  makeStack('rounds', 60), makeStack('cells', 5), makeStack('scrap', 8), makeStack('bandage', 4)],
     lines:{
+      coils:{ text:'SO YOU KNOW A RELAY FROM A RIVET. LISTEN. THE OLD-WORLD CONSOLES IN THE QUIET ARCHIVE STILL HAVE POWER. I WANT TO KNOW IF ONE WILL ANSWER A LIVING HAND. WAKE ONE AND TELL ME WHAT IT DOES. A HUNDRED AND FIFTY COIN.',
+        options:[acceptOption('coils', 'I WILL WAKE ONE.', 'A CONSOLE THAT ANSWERS WILL TAKE AN ORDER. THE SENTRIES IN THERE TAKE ORDERS. THINK ABOUT THAT.'), { label:'NOT NOW.', to:'start' }] },
       start:{ text:'IF IT THROWS LEAD OR LIGHTNING, I MADE IT, FIXED IT OR CONDEMNED IT. WHAT DO YOU NEED?',
         options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'WHAT IS CINDERFORD?', to:'town' },
           ...questOptions('heart', { ask:'YOU LOOK LIKE YOU WANT SOMETHING.', offer:'heart', report:'ABOUT THE FOUNDRY HEART.',
             waiting:'NO HEART YET? BOTTOM FLOOR. FOLLOW THE HAMMERING. TRY NOT TO BE UNDER IT.',
             thanks:'STILL WARM. STILL TURNING. I HAVE WAITED TWENTY YEARS TO SEE HOW THEY DID THIS. TAKE THE PLATE, I FORGED IT FOR WHOEVER CAME BACK.' }),
+          ...questOptions('coils', { ask:'CAN THE OLD CONSOLES STILL TALK?', offer:'coils', report:'ABOUT THE ARCHIVE CONSOLE.', gate:{ skill:'machine', value:45 },
+            waiting:'NOT YET? THE QUIET ARCHIVE, SOUTH OF LASTLIGHT. FIND A CONSOLE AND WAKE IT. MIND THE SENTRIES.',
+            thanks:'IT ANSWERED. IT KNEW ITS OWN NAME. THEN THE REST OF THEM CAN BE WOKEN TOO. HERE, YOU HAVE EARNED EVERY CELL.' }),
+          checkOption('said_vessa', { stat:'INT', value:8 }, 'YOUR ARC COILS ARE WOUND AGAINST THE GRAIN.',
+            'THEY ARE NOT. THEY ARE. THAT IS WHY THE CELLS RUN HOT. SIT DOWN AND LOOK AT THE REST OF MY BENCH WITH ME.', { skill:'relic', up:3, items:() => [makeStack('cells', 2)], xp:80 }),
           { label:'GOODBYE.', leave:true }] },
       heart:{ text:'EAST OF HERE THE HILL ATE AN OLD-WORLD FOUNDRY. SOMETHING DOWN THERE STILL WORKS THE FURNACE, WHICH MEANS THE FURNACE HEART STILL RUNS. BRING IT TO ME. A HUNDRED COIN, AND THE BEST PLATE I HAVE EVER MADE.',
         options:[acceptOption('heart', 'I WILL GO DOWN.', 'THREE FLOORS, THE OLD PLANS SAY. THE STAIRS ARE IN THE FAR CORNERS. BRING CELLS, BANDAGES AND A FRIEND.'), { label:'NOT NOW.', to:'start' }] },
@@ -212,6 +249,8 @@ const PEOPLE = {
   halda:{ name:'REEVE HALDA', role:'REEVE OF CINDERFORD', look:{ armour:'coat', head:'none', weapon:'revolver', skin:1, hair:3 },
     teaches:['speech'],
     lines:{
+      treaty:{ text:'I DO. SALTMOUTH AND CINDERFORD BOTH BLEED ON THE SAME ROADS AND WILL NOT PATROL THEM TOGETHER, BECAUSE CAPTAIN VALE AND I ARE BOTH STUBBORN. CARRY MY TERMS TO HIM AND MAKE HIM LIKE THEM. A HUNDRED AND FIFTY COIN.',
+        options:[acceptOption('treaty', 'I WILL TALK HIM ROUND.', 'DO NOT TELL HIM IT WAS MY IDEA. TELL HIM IT WAS HIS.'), { label:'NOT NOW.', to:'start' }] },
       start:{ text:'I KEEP THIS TOWN FED, ARMED AND ARGUING. IF YOU CAN HOLD A WEAPON AND FOLLOW A ROAD, I HAVE USES FOR YOU.',
         options:[
           ...questOptions('reavers', { ask:'WHAT NEEDS DOING?', offer:'reavers', report:'ABOUT THE REAVERS.',
@@ -220,6 +259,11 @@ const PEOPLE = {
           ...questOptions('archive', { ask:'ANYTHING STRANGER THAN REAVERS?', offer:'archive', report:'ABOUT THE ARCHIVE.',
             waiting:'NO CORE, NO COIN. THE STRONGBOX IS AT THE BACK, BEHIND THE THINGS THAT STILL WALK.',
             thanks:'IT IS WARM. AFTER ALL THIS TIME. TAKE THIS, IT WAS MINE WHEN I RODE THE ROADS MYSELF.' }),
+          ...questOptions('treaty', { ask:'YOU NEED A TALKER, NOT A GUN.', offer:'treaty', report:'ABOUT THE ROAD PACT.', gate:{ skill:'speech', value:50 },
+            waiting:'VALE HAS NOT AGREED YET, OR YOU HAVE NOT ASKED HIM. SALTMOUTH, ON THE SOUTH SHORE.',
+            thanks:'HE SIGNED? ORRIN VALE, WHO WOULD NOT SHARE A ROAD WITH HIS OWN SHADOW? YOU HAVE A TONGUE WORTH PAYING FOR.' }),
+          checkOption('said_halda', { stat:'CHA', value:7 }, 'THIS TOWN NEEDS ONE VOICE. MINE CARRIES.',
+            'FLATTERY. GOOD FLATTERY, THOUGH. SAY IT AGAIN AT THE COUNCIL FIRE TONIGHT, LOUDER. WE PAY SPEAKERS HERE.', { coin:50, skill:'speech', up:3, xp:50 }),
           { label:'GOODBYE.', leave:true }] },
       reavers:{ text:'REAVERS HAVE A CAMP NORTH OF THE EAST ROAD, HALFWAY TO LASTLIGHT. THEY BLEED EVERY WAGON WE SEND. KILL FOUR AND THE REST WILL SCATTER. NINETY COIN.',
         options:[acceptOption('reavers', 'I WILL BREAK THEM.', 'ONE OF THEM CARRIES A GUN. DO NOT STAND IN THE OPEN.'), { label:'NOT NOW.', to:'start' }] },
@@ -241,7 +285,9 @@ const PEOPLE = {
     stock:() => [makeStack('lockpicks', 3), makeStack('toolRoll', 1), makeStack('scrap', 4), makeWeapon('knife'), makeWeapon('throwKnife', 0, 5)],
     lines:{
       start:{ text:'EVERY LOCK IS A QUESTION SOMEBODY THOUGHT WAS CLEVER. I SELL THE ANSWERS.',
-        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'HOW DO LOCKS WORK OUT HERE?', to:'locks' }, { label:'GOODBYE.', leave:true }] },
+        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'HOW DO LOCKS WORK OUT HERE?', to:'locks' }, checkOption('said_fen', { stat:'AGI', value:7 }, 'LET ME TRY THAT PRACTICE LOCK ON YOUR BELT.',
+            'TWELVE SECONDS. I HAVE APPRENTICES WHO TAKE TWELVE DAYS. KEEP THE PICKS, AND WATCH HOW I SET THE SECOND PIN.', { skill:'locks', up:3, items:() => [makeStack('lockpicks', 1)], xp:40 }),
+          { label:'GOODBYE.', leave:true }] },
       locks:{ text:'YOU NEED PICKS, AND YOU NEED THE HANDS FOR IT. A CAVE LOCKER WANTS LOCKS + TRAPS 30 OR SO. A VAULT STRONGBOX WANTS 60. THE PICKS DO NOT WEAR OUT. YOUR PATIENCE MIGHT.' }
     } },
   /* ----- Thistle's Hollow ----- */
@@ -250,7 +296,9 @@ const PEOPLE = {
     stock:() => [makeStack('salve', 3), makeStack('tonic', 2), makeStack('ashbloom', 5), makeStack('rags', 4), makeStack('bandage', 3)],
     lines:{
       start:{ text:'SIT IF YOU ARE SITTING. THE FIRE DOES NOT MIND WHO IT WARMS. I HAVE SALVES, AND I HAVE STORIES, AND ONLY ONE OF THEM COSTS COIN.',
-        options:[{ label:'SHOW ME YOUR SALVES.', shop:true }, { label:'TELL ME A STORY.', to:'story' }, { label:'GOODBYE.', leave:true }] },
+        options:[{ label:'SHOW ME YOUR SALVES.', shop:true }, { label:'TELL ME A STORY.', to:'story' }, checkOption('said_thistle', { stat:'INT', value:6 }, 'YOUR STONE DOES NOT LISTEN. IT REMEMBERS.',
+            'CLEVER. IT TOOK ME THIRTY WINTERS TO SEE THAT. DRINK THIS BEFORE YOU PUT YOUR EAR TO IT, THEN.', { items:() => [makeStack('tea', 3)], xp:50 }),
+          { label:'GOODBYE.', leave:true }] },
       story:{ text:'FAR EAST OF HERE, NORTH OF WHERE THE REAVERS CAMP, STANDS A BLACK STONE THAT LISTENS. PUT YOUR EAR TO IT AND YOU COME AWAY KNOWING MORE THAN YOU DID, AND A LITTLE SICKER. I HAVE MARKED WHERE. I WAS YOUNG ONCE, AND CURIOUS.',
         enter(){ Game.known.stone = true; } }
     } },
@@ -266,6 +314,10 @@ const PEOPLE = {
           ...questOptions('sack', { ask:'NEED ANYTHING FETCHED?', offer:'sack', report:'ABOUT THE GLASS.',
             waiting:'FIVE SHARDS, I SAID. THE GLASSFIELD IS FULL OF IT, AND OF THINGS THAT WOULD RATHER KEEP IT.',
             thanks:'LISTEN TO THAT HUM. NOW WATCH: TAR, A RAG, AND A LITTLE PATIENCE. THAT IS A FIRE FLASK. THESE ARE YOURS.' }),
+          { label:'TILDA VANE SENT ME. ABOUT A WAGON, AND A YEAR OF INTEREST.', show:() => questOpen('debt') && !questState('debt').count,
+            run(){ questState('debt').count = 1; return 'TILDA. I WONDERED WHEN SHE WOULD SEND SOMEONE WHO COULD COUNT. FINE. FULL WEIGHT, AND YOU SAW ME PAY IT. IT GOES NORTH ON THE NEXT WAGON.'; } },
+          checkOption('said_brine', { stat:'LCK', value:7 }, 'CUT YOUR CARDS. HIGH DRAW TAKES THE POT.',
+            'THE DROWNED QUEEN, ON THE FIRST CUT. I HAVE NOT SEEN HER IN A YEAR. TAKE IT, AND STAY AWAY FROM MY TABLE.', { coin:80, xp:30 }),
           { label:'GOODBYE.', leave:true }] },
       flats:{ text:'GLASS THAT WALKS. THEY COME OFF THE GLASSFIELD IN THE EAST WHEN THE WIND IS RIGHT. AND SOUTH-EAST THERE IS A BELL NOBODY HUNG, WITH A ROPE NOBODY TIED. I WOULD NOT.' },
       sack:{ text:'I PACK MY FLASKS IN GROUND GLASS, AND MY SACK IS EMPTY. BRING ME FIVE SHARDS OF BARROW GLASS AND I WILL SHOW YOU HOW A FIRE FLASK IS MADE.',
@@ -282,6 +334,10 @@ const PEOPLE = {
           ...questOptions('chief', { ask:'AND THE OTHER PROBLEM?', offer:'chief', report:'ABOUT THE REAVER CHIEF.',
             waiting:'THE CHIEF IS STILL BREATHING. THE HOLD, NORTH-EAST OF CINDERFORD. IT WILL NOT BE EMPTY.',
             thanks:'THEN THE REAVERS ARE A RABBLE AGAIN, AND RABBLE WE CAN SHOOT. WELL DONE.' }),
+          { label:'CINDERFORD WANTS TO SHARE THE ROAD PATROLS. YOUR IDEA, I HEAR.', show:() => questOpen('treaty') && !questState('treaty').count,
+            run(){ questState('treaty').count = 1; return 'MY IDEA? HM. IT DOES SOUND LIKE ME. HALF THE ROADS EACH AND HER RIFLES ANSWER MY HORN. TELL THE REEVE SHE HAS A PACT.'; } },
+          checkOption('said_vale', { stat:'STR', value:7 }, 'YOUR MEN SAY NOBODY PUTS YOUR ARM DOWN.',
+            'NOBODY HAD. THE WATCH WILL TALK ABOUT THAT FOR A MONTH. HERE IS THE POT THEY BET AGAINST YOU.', { coin:60, xp:50 }),
           { label:'GOODBYE.', leave:true }] },
       king:{ text:'WEST ALONG THE FLATS THERE IS A BARROW IN THE DEAD WOODS. A KING WAS BURIED THERE BEFORE THE BURNING. HE GOT UP. HIS DEAD WALK OUR SHORE AT NIGHT. GO DOWN, THREE FLOORS, AND END HIM. TWO HUNDRED COIN.',
         options:[acceptOption('king', 'I WILL END HIM.', 'FIRE DOES LITTLE TO THEM. IRON DOES MORE. TAKE TONICS: THE GROUND AROUND THE BARROW IS SICK.'), { label:'NOT NOW.', to:'start' }] },
@@ -291,6 +347,8 @@ const PEOPLE = {
   hob:{ name:'HOB', role:'KEEPER OF THE DRY DOCK', look:{ armour:'clothes', head:'hood', weapon:'none', skin:1, hair:0 },
     teaches:['medicine'],
     lines:{
+      fever:{ text:'SALT FEVER. SIX OF THEM IN THE HOLD, BURNING UP. I SET BONES, I DO NOT BREW. SOMEONE WHO KNOWS MEDICINE COULD BRING ME THREE ASHBLOOM SALVES AND TWO OF THE TEA. A HUNDRED AND FORTY COIN FROM THE DOCK FUND.',
+        options:[acceptOption('fever', 'I WILL BREW THEM.', 'ASHBLOOM GROWS WHERE FIRES DIED. CAMP OUT AND FORAGE, OR BUY WHAT THE SALT-WIFE HAS.'), { label:'NOT NOW.', to:'start' }] },
       start:{ text:'THE DRY DOCK. IT WAS A BOAT ONCE. NOW IT HAS BEDS IN IT, AND A POT, AND ME. I SET BONES AND I KNOW A LITTLE BLIGHT-DRAWING.',
         options:[
           { label:'A BED FOR THE NIGHT.', cost:() => INN_COST,
@@ -299,6 +357,11 @@ const PEOPLE = {
             run(w){ const ch = w.hero; payCoin(ch, -healCost(ch)); ch.hp = ch.maxHp; return 'SALT IN IT FIRST. YES, IT STINGS. THAT IS HOW YOU KNOW.'; } },
           { label:'DRAW OUT SOME BLIGHT.', cost:() => BLIGHT_CURE_COST, off:ch => ch.blight ? null : 'NO BLIGHT',
             run(w){ const ch = w.hero; payCoin(ch, -BLIGHT_CURE_COST); addBlight(ch, -1); return ch.blight ? 'ONE THREAD OUT. MORE IN THERE YET.' : 'CLEAN AS A GUTTED FISH.'; } },
+          ...questOptions('fever', { ask:'YOUR WARD IS FULL. WHAT DO THEY NEED?', offer:'fever', report:'ABOUT THE FEVER MEDICINE.', gate:{ skill:'medicine', value:45 },
+            waiting:'THREE SALVES AND TWO CUPS OF THE TEA. THEY ARE NOT GETTING COOLER WHILE YOU STAND THERE.',
+            thanks:'GOOD AND STRONG. YOU BREWED THESE YOURSELF, I CAN SMELL IT. THE DOCK PAYS ITS HEALERS.' }),
+          checkOption('said_hob', { stat:'END', value:7 }, 'POUR ME WHAT THE SALT-DIVERS DRINK.',
+            'YOU ARE STILL STANDING. MOST ARE NOT. IT SCOURS THE BLIGHT OUT, THAT STUFF, IF IT DOES NOT KILL YOU FIRST.', { cure:3, xp:40 }),
           { label:'GOODBYE.', leave:true }] }
     } },
   sul:{ name:'IRONHAND SUL', role:'ARMOURER', look:{ armour:'leathers', head:'none', weapon:'club', skin:1, hair:4 },
@@ -311,6 +374,8 @@ const PEOPLE = {
           ...questOptions('tar', { ask:'DO YOU NEED ANYTHING?', offer:'tar', report:'ABOUT THE TAR.',
             waiting:'FOUR LUMPS OF MERE TAR. THE WORKS BY THE BLACK MERE HAS DRUMS OF IT, AND IRON DOGS SITTING ON THEM.',
             thanks:'GOOD AND BLACK. HERE IS YOUR COIN. AND LOOK HERE: HIDE, PLATES, TAR IN THE SEAMS. THAT IS A PLATED JERKIN. NOW YOU CAN MAKE ONE.' }),
+          checkOption('said_sul', { stat:'STR', value:8 }, 'LET ME SWING THAT HAMMER OF YOURS.',
+            'YOU HIT LIKE YOU MEAN IT. HOLD IT LOWER. THERE. NOW YOU HIT LIKE A SMITH.', { skill:'melee', up:3, xp:40 }),
           { label:'GOODBYE.', leave:true }] },
       tar:{ text:'I PROOF MY SEAMS WITH MERE TAR AND THE CARTER WHO BROUGHT IT WAS EATEN. FOUR LUMPS FROM THE TAR WORKS, NORTH-EAST OF HERE. SIXTY COIN, AND I WILL TEACH YOU A JERKIN WORTH WEARING.',
         options:[acceptOption('tar', 'I WILL FETCH IT.', 'MIND THE HOUNDS THERE. THEY ARE MADE OF THE SAME STUFF AS MY ANVIL.'), { label:'NOT NOW.', to:'start' }] }
@@ -326,7 +391,9 @@ const PEOPLE = {
   pip:{ name:'PIP', role:'LAMPLIGHTER', look:{ armour:'clothes', head:'goggles', weapon:'none', skin:0, hair:2 },
     lines:{
       start:{ text:'I LIGHT THE WITCHLAMPS EVERY DUSK. THEY BURN WITHOUT OIL IF YOU ASK THEM RIGHT. ARE YOU FROM OUTSIDE? IS IT TRUE THE HOUNDS ARE MADE OF ASH?',
-        options:[{ label:'ASH AND TEETH, MOSTLY.', to:'ash' }, { label:'GOODBYE.', leave:true }] },
+        options:[{ label:'ASH AND TEETH, MOSTLY.', to:'ash' }, checkOption('said_pip', { stat:'CHA', value:6 }, 'WANT TO HEAR WHAT LIVES UNDER THE FOUNDRY?',
+            'A GIANT? MADE OF IRON? WITH A HAMMER? TAKE MY LUCKY COIN. YOU NEED IT MORE THAN I DO OUT THERE.', { coin:1, xp:30 }),
+          { label:'GOODBYE.', leave:true }] },
       ash:{ text:'I KNEW IT. OSK SAYS I CANNOT GO SEE UNTIL I AM TALLER THAN HIS RIFLE.' }
     } }
 };
@@ -364,9 +431,9 @@ function pickTalkOption(w, o){
   } else if (o.run){ Talk.reply = o.run(w); if (o.then) Talk.line = o.then; }
 }
 Overlays.talk = function(){
-  const w = world, ch = w.hero, person = Talk.npc.person, x = 52, y = 56, width = 280;
+  const w = world, ch = w.hero, person = Talk.npc.person, x = 22, y = 56, width = 340;
   const said = person.lines[Talk.line].text;                       // a line's text can be a function, for words that change
-  const lines = wrap(Talk.reply || (typeof said === 'function' ? said(w) : said), 56), options = talkOptions();
+  const lines = wrap(Talk.reply || (typeof said === 'function' ? said(w) : said), 71), options = talkOptions();
   const h = 30 + lines.length * 7 + options.length * 11, fresh = Talk.fresh;
   Talk.fresh = false;
   frame(x, y, width, h, 'u1');
