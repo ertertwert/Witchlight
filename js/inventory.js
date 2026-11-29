@@ -210,6 +210,7 @@ Overlays.pack = function(){
   const w = world, ch = w.hero;
   /* while the right-click menu is open, it alone listens to the pointer */
   const menu = Pack.menu, clicked = Input.click || Input.rightClick;
+  let usedRightClick = false;                      // a right click on nothing closes the pack
   if (menu){ Input.click = Input.rightClick = Input.doubleClick = false; Input.blocked = true; }
   dim(); frame(42, 8, 300, 190, 'u1');
   text('PACK', 50, 14, 'b3'); weightLine(ch, 76, 14);
@@ -224,7 +225,7 @@ Overlays.pack = function(){
     if (drawItemRow(item, 46, 24 + n*13, 150, same)){
       if (Input.click) Pack.selected = item;
       if (Input.doubleClick) quickUse(w, item);
-      if (Input.rightClick){ Pack.selected = item; Pack.menu = { x:Input.x, y:Input.y, target:item }; }
+      if (Input.rightClick){ Pack.selected = item; Pack.menu = { x:Input.x, y:Input.y, target:item }; usedRightClick = true; }
     }
   });
 
@@ -241,7 +242,7 @@ Overlays.pack = function(){
       Input.cursor = 'pointer';
       if (Input.click) Pack.selected = slot.id;
       if (Input.doubleClick) quickUse(w, slot.id);
-      if (Input.rightClick){ Pack.selected = slot.id; Pack.menu = { x:Input.x, y:Input.y, target:slot.id }; }
+      if (Input.rightClick){ Pack.selected = slot.id; Pack.menu = { x:Input.x, y:Input.y, target:slot.id }; usedRightClick = true; }
     }
   });
   stamp(bake('creation-floor', 34, 18, 17, 9, 0, 0, () => drawFlat(0, 0, 'floor')), 270, 112);
@@ -265,10 +266,11 @@ Overlays.pack = function(){
     }
     if (!worn && uiButton(250, 164, 38, 'DROP', { disabled: w.busy || App.screen === 'worldmap', hint: App.screen === 'worldmap' ? 'YOU CAN ONLY DROP THINGS INSIDE A PLACE' : null })){ dropItem(w, chosen); Pack.selected = null; }
   } else {
-    wrap('CLICK AN ITEM TO SEE IT. DOUBLE CLICK TO EQUIP OR TAKE OFF. RIGHT CLICK FOR A MENU.', 33).forEach((l, n) => text(l, 204, 126 + n*7, 'c3'));
+    wrap('CLICK AN ITEM TO SEE IT. DOUBLE CLICK TO EQUIP OR TAKE OFF. RIGHT CLICK FOR A MENU, OR ON NOTHING TO CLOSE.', 33).forEach((l, n) => text(l, 204, 126 + n*7, 'c3'));
   }
   if (uiButton(292, 180, 44, 'CLOSE')){ App.overlay = null; Pack.selected = null; Pack.menu = null; }
   if (menu){ Input.blocked = false; drawPackMenu(w, menu, clicked); }
+  else if (Input.rightClick && !usedRightClick){ App.overlay = null; Pack.selected = null; }
 };
 
 const Loot = { container:null };

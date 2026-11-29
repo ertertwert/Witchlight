@@ -4,12 +4,56 @@
 const canvas = document.getElementById('game');
 drawTo(canvas.getContext('2d'));
 
-/* Scale by whole numbers so every game pixel stays square and crisp. */
-function fitCanvas(){
-  const stage = canvas.parentElement, w = stage.clientWidth, h = window.innerHeight - 56;
-  const scale = Math.max(1, Math.floor(Math.min(w / SCREEN_W, h / SCREEN_H)));
-  canvas.style.width = w < SCREEN_W ? '100%' : SCREEN_W * scale + 'px';
+/* ---------- screen size and fullscreen ---------- */
+/* View.fill: nothing on the page but the game. True in real fullscreen, and
+   also used on its own when the browser will not allow fullscreen. */
+const View = { fill:false, toast:null, toastUntil:0, askedOnce:false };
+const isFullscreen = () => !!document.fullscreenElement || View.fill;
+/* The biggest whole-number scale that fits the space we have. */
+function roomFor(){
+  const w = View.fill ? window.innerWidth : canvas.parentElement.clientWidth, h = window.innerHeight - (View.fill ? 0 : 56);
+  return { w, h, whole: Math.max(1, Math.floor(Math.min(w / SCREEN_W, h / SCREEN_H))) };
 }
+/* Whole-number scales keep every game pixel square and crisp. "Stretch"
+   fills the window instead, at the cost of slightly uneven pixels. */
+function fitCanvas(){
+  const room = roomFor();
+  let scale = room.whole;
+  if (Settings.size === 'stretch') scale = Math.min(room.w / SCREEN_W, room.h / SCREEN_H);
+  else if (Settings.size !== 'fit') scale = Math.min(Settings.size, room.whole);
+  canvas.style.width = room.w < SCREEN_W ? '100%' : Math.floor(SCREEN_W * scale) + 'px';
+}
+function sizeLabel(){
+  const width = Math.round(canvas.getBoundingClientRect().width);
+  const name = Settings.size === 'fit' ? 'BEST FIT' : Settings.size === 'stretch' ? 'STRETCH' : Settings.size + 'X';
+  return name + ' - ' + width + ' X ' + Math.round(width * SCREEN_H / SCREEN_W);
+}
+function toast(message){ View.toast = message; View.toastUntil = performance.now() + 1800; }
+/* V: best fit, stretch, then each whole-number size that fits, smallest first. */
+function nextSize(){
+  const sizes = ['fit', 'stretch'];
+  for (let n = 1; n <= roomFor().whole; n++) sizes.push(n);
+  Settings.size = sizes[(sizes.indexOf(Settings.size) + 1) % sizes.length];
+  saveSettings(); fitCanvas(); toast('SCREEN SIZE: ' + sizeLabel());
+}
+function setFill(on){ View.fill = on; document.body.classList.toggle('fill', on); fitCanvas(); }
+/* F: real fullscreen where the browser allows it, otherwise fill the window. */
+function setFullscreen(on){
+  Settings.fullscreen = on; saveSettings();
+  if (!on){ if (document.fullscreenElement) document.exitFullscreen(); setFill(false); return; }
+  setFill(true);
+  const root = document.documentElement;
+  if (root.requestFullscreen) root.requestFullscreen().catch(() => {});       // refused (for example inside a frame): the page still fills its window
+}
+const toggleFullscreen = () => { setFullscreen(!isFullscreen()); toast(isFullscreen() ? 'FULLSCREEN ON (F)' : 'FULLSCREEN OFF (F)'); };
+/* Browsers only allow fullscreen after a click or key press, so "start in
+   fullscreen" means: on the first one. */
+function firstGesture(){
+  if (View.askedOnce) return;
+  View.askedOnce = true;
+  if (Settings.fullscreen) setFullscreen(true);
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && View.fill){ Settings.fullscreen = false; saveSettings(); setFill(false); } });
 addEventListener('resize', fitCanvas); fitCanvas();
 
 function pointerTo(e){
@@ -18,12 +62,19 @@ function pointerTo(e){
   Input.y = Math.floor((e.clientY - r.top) * SCREEN_H / r.height);
 }
 canvas.addEventListener('pointermove', pointerTo);
-canvas.addEventListener('pointerdown', e => { pointerTo(e); if (e.button === 2) Input.rightClick = true; else Input.click = true; });
+canvas.addEventListener('pointerdown', e => { pointerTo(e); firstGesture();        // read the pointer before fullscreen moves the canvas
+  if (e.button === 2) Input.rightClick = true; else Input.click = true; });
 canvas.addEventListener('dblclick', e => { pointerTo(e); Input.doubleClick = true; });
-canvas.addEventListener('contextmenu', e => e.preventDefault());      // right click is ours, for item menus
+canvas.addEventListener('contextmenu', e => e.preventDefault());      // right click is ours: it opens the pack, and item menus inside it
 canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse'){ Input.x = -1; Input.y = -1; } });
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const typingName = App.screen === 'creation' && Creation.step === 0;        // letters belong to the name box there
+  if (!typingName && !e.repeat){
+    if (e.key.toLowerCase() === 'f'){ View.askedOnce = true; toggleFullscreen(); return; }
+    if (e.key.toLowerCase() === 'v'){ nextSize(); return; }
+  }
+  firstGesture();
   Input.keys.push(e.key);
   if (e.key === ' ' || e.key === 'Backspace') e.preventDefault();
 });
@@ -36,17 +87,28 @@ function frameLoop(now){
   Input.cursor = 'default'; Input.hint = null;
   /* A pop-up panel takes the pointer away from the screen under it. */
   const click = Input.click, wasOpen = App.overlay;
+  const inGame = App.screen === 'play' || App.screen === 'worldmap';
+  /* Esc first backs out of a spell being aimed; otherwise it closes the open panel, or opens the options. */
+  const aiming = App.screen === 'play' && world && (world.casting !== null || world.spellMenu);
   if (App.overlay){ Input.blocked = true; Input.click = false; }
   Screens[App.screen](dt);
   if (App.overlay){
     Input.blocked = false; Input.click = click;
     if (Input.keys.includes('Escape')) App.overlay = null; else Overlays[App.overlay]();
+  } else if (Input.keys.includes('Escape')){
+    if (aiming){ world.casting = null; world.spellMenu = false; } else App.overlay = 'options';
   }
+  /* Right click opens the pack, like pressing I. (With the pack open it is the item menu, or closes the pack.) */
+  if (inGame && !wasOpen && !App.overlay && Input.rightClick) App.overlay = 'pack';
   /* C opens the character sheet, I the pack, J the journal and K crafting; the same key closes it again. */
-  if (App.screen === 'play' || App.screen === 'worldmap') for (const key of Input.keys){
+  if (inGame) for (const key of Input.keys){
     const panel = HOTKEYS[key.toLowerCase()];
     if (panel && !['loot', 'options', 'levelup', 'talk', 'shop'].includes(wasOpen)) App.overlay = wasOpen === panel ? null : panel;
     if (key.toLowerCase() === 'l' && !wasOpen && world.mode === 'explore' && !world.result && !WorldMap.event) openLevelUp();
+  }
+  if (View.toast && performance.now() < View.toastUntil){
+    usePalette('B'); const tw = textWidth(View.toast) + 12;
+    frame((SCREEN_W - tw) >> 1, 30, tw, 13, 'u1'); textCentre(View.toast, SCREEN_W / 2, 34, 'b3');
   }
   Input.click = Input.rightClick = Input.doubleClick = false; Input.keys.length = 0;
   canvas.style.cursor = Input.cursor;

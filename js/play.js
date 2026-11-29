@@ -32,7 +32,6 @@ Screens.play = function(dt){
     if (hover.type === 'talk') openTalk(w, hover.npc, hover.path);
   }
   if (!App.overlay && !w.busy){
-    if (Input.keys.includes('Escape')){ w.casting = null; w.spellMenu = false; }
     for (const key of Input.keys) if (key >= '1' && key <= '9' && (w.mode === 'explore' || w.turn === hero)) chooseSpell(w, +key - 1);
     if (Input.keys.includes(' ') || Input.keys.includes('Enter')) heroEndTurn(w);
   }
@@ -62,7 +61,7 @@ function findHover(w, ox, oy){
     return { type:'attack', target:enemy, ...attackOptions(w, enemy) };
   }
   /* someone to talk to: next to them already, or walk over first */
-  const npc = w.npcs.slice().sort((a, b) => (b.i + b.j) - (a.i + a.j)).find(n => {
+  const npc = (combat ? [] : [...w.npcs, ...w.allies.filter(a => a.alive)]).sort((a, b) => (b.i + b.j) - (a.i + a.j)).find(n => {
     const [sx, sy] = actorScreen(n, ox, oy); return pointerIn(sx - 7, sy - 27, 14, 30); });
   if (npc){
     if (tileDist(hero, npc) <= 1) return { type:'talk', npc, path:[] };
@@ -139,7 +138,7 @@ function drawWorld(w, ox, oy, hover){
     if (!a.alive){ if (a.kind === 'enemy'){ rect(sx - 4, sy, 8, 2, 'c1'); rect(sx - 2, sy - 1, 5, 1, 'c2'); px(sx + 1, sy - 1, 'h2'); } continue; }
     const jolt = a.shake > 0 ? ((a.shake / 45 | 0) % 2 ? 1 : -1) : 0;
     things.push({ depth: a.x + a.y + .5, x: sx + jolt, y: sy, shadow: true, flip: a.facing > 0,
-      sprite: () => a.kind === 'hero' ? heroSprite(lookOf(a), a.walkFrame || 0) : a.kind === 'npc' ? heroSprite(a.person.look) : houndSprite(a.walkFrame || 0) });
+      sprite: () => a.kind === 'hero' ? heroSprite(lookOf(a), a.walkFrame || 0) : a.kind === 'npc' ? heroSprite(a.person.look) : a.kind === 'ally' ? heroSprite(a.def.look, a.walkFrame || 0) : houndSprite(a.walkFrame || 0) });
   }
   things.sort((p, q) => p.depth - q.depth);
   for (const t of things) if (t.shadow) stamp(shadowSprite(), t.x + 3, t.y + 1);
@@ -149,6 +148,10 @@ function drawWorld(w, ox, oy, hover){
   for (const box of w.containers) if (box.items.length && (performance.now() / 350 | 0) % 3){
     const [x, y] = tilePos(box.i, box.j), top = oy + y - (box.code === 'L' ? 28 : box.code === 'c' ? 20 : 12);
     px(ox + x, top, 'b3'); px(ox + x - 1, top + 1, 'b3'); px(ox + x + 1, top + 1, 'b3'); px(ox + x, top + 2, 'b3'); px(ox + x, top + 1, 'w');
+  }
+  if (combat) for (const a of w.allies) if (a.alive){
+    const [sx, sy] = actorScreen(a, ox, oy);
+    rect(sx - 9, sy - 33, 18, 3, 'k'); rect(sx - 8, sy - 32, Math.ceil(16 * a.hp / a.maxHp), 1, 'm2');
   }
   if (combat) for (const e of w.enemies) if (e.alive){
     const [sx, sy] = actorScreen(e, ox, oy);
@@ -244,6 +247,7 @@ function drawTopBar(w, hover){
   if (!hint && w.casting !== null) hint = w.hero.spells[w.casting].name + ': CLICK A TARGET. ESC CANCELS.';
   if (!hint && w.mode === 'explore' && !w.result) hint = w.area.town ? 'CLICK SOMEONE TO TALK. THE BRASS ARROWS LEAD OUT.' : w.enemies.some(e => e.alive) ? 'CLICK A TILE TO WALK' : 'WALK TO THE BRASS ARROWS AT A ROAD END TO LEAVE';
   if (hint){ frame(4, 17, textWidth(hint) + 10, 11, 'u1'); text(hint, 9, 20, 'w'); }
+  drawParty(4, 31);
   if ((w.hero.pointsToSpend || w.hero.perksToPick) && !w.result && w.mode === 'explore' && uiButton(206, 3, 56, 'LEVEL UP', { hot:true, hint:'SPEND YOUR LEVEL GAINS (L)' })) openLevelUp();
   if (uiButton(120, 3, 40, 'QUESTS', { hint:'JOURNAL: YOUR QUESTS (J)' })) App.overlay = 'journal';
   if (uiButton(162, 3, 36, 'CRAFT', { hint:'CRAFTING: MAKE THINGS FROM MATERIALS (K)' })) App.overlay = 'craft';

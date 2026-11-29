@@ -146,15 +146,15 @@ lastlight:{ id:'lastlight', name:'LASTLIGHT', town:true,
 "#..b.....b....",
 "......l.......",
 "....w....w....",
-"..G.......P...",
+"..G.......P.M.",
 "XH............",
 "..............",
 "......l.......",
 "wwwww...wwwww.",
-"w..I....w.....",
+"w..I.K..w.....",
 "w.bb....w..c.s",
 ".............."],
-  people:{ G:'osk', T:'tilda', B:'ashlock', I:'jory', P:'pip' }}
+  people:{ G:'osk', T:'tilda', B:'ashlock', I:'jory', P:'pip', K:'kestrel', M:'marrow' }}
 };
 const GROUND_TYPES = { '.':'dirt', '=':'road', 'f':'floor' };
 /* solid: cannot be walked through. sight: blocks line of sight.
@@ -228,7 +228,10 @@ function findPath(world, from, isGoal){
     }
     for (const [di, dj] of STEPS){
       const i = cur.i + di, j = cur.j + dj;
-      if (isSolid(world, i, j) || cameFrom.has(key(i, j)) || actorAt(world, i, j)) continue;
+      const inWay = actorAt(world, i, j);
+      /* outside a fight you can walk through a companion: you swap places */
+      const blocked = inWay && !(inWay.kind === 'ally' && from.kind === 'hero' && world.mode === 'explore');
+      if (isSolid(world, i, j) || cameFrom.has(key(i, j)) || blocked) continue;
       if (di && dj && (isSolid(world, cur.i + di, cur.j) || isSolid(world, cur.i, cur.j + dj))) continue;
       cameFrom.set(key(i, j), cur);
       queue.push({ i, j });

@@ -73,7 +73,7 @@ function sleepAtInn(w){
   payCoin(ch, -INN_COST);
   w.clock += CAMP_HOURS * 60;
   if (ch.blight) addBlight(ch, -Math.min(INN_BLIGHT, ch.blight));
-  ch.hp = ch.maxHp; ch.focus = ch.maxFocus;
+  ch.hp = ch.maxHp; ch.focus = ch.maxFocus; restParty(1);
   say(w, 'YOU SLEEP ' + CAMP_HOURS + ' HOURS IN A REAL BED. HEALTH AND FOCUS RESTORED.', 'c4');
 }
 
@@ -86,9 +86,11 @@ function sleepAtInn(w){
             shop:true   open their shop
             leave:true  end the talk
           cost(ch) is the coin it needs; off(ch) returns a reason it cannot be picked.
+          text can be a function when the words depend on what has happened.
           show() hides the option when it returns false; then:'name' jumps to a line after run.
           Quests are offered and paid with questOptions() and acceptOption() from quests.js.
           A line with no options gets a single BACK option. */
+const HIRE_COST = 80;              // (guess) coin to hire a sellsword
 const SPEECH_FOR_BONUS = 45;      // (guess) Speech needed to talk Jory into paying more
 const PEOPLE = {
   osk:{ name:'WARDEN OSK', role:'GATE WARDEN', look:{ armour:'plate', head:'helm', weapon:'rifle', skin:1, hair:4 },
@@ -147,6 +149,24 @@ const PEOPLE = {
       rumour:{ text:'A CARAVAN WAS DUE FROM THE WEST THREE DAYS AGO. MY BROTHER DROVE THE LEAD WAGON. NOBODY HERE WILL GO AND LOOK. FIFTY COIN IF YOU FIND OUT WHAT HAPPENED. THE HOUNDS RUN IN BIG PACKS OUT THERE, SO GO READY.',
         options:[acceptOption('caravan', 'I WILL FIND THEM.', 'THE OLD ROAD, WEST AND THEN SOUTH UNTIL IT GIVES OUT. I HAVE MARKED YOUR MAP.'), { label:'NOT NOW.', to:'start' }] }
     } },
+  kestrel:{ name:COMPANIONS.kestrel.name, role:COMPANIONS.kestrel.role, look:COMPANIONS.kestrel.look,
+    lines:{
+      start:{ text:'KESTREL DUNN. I HIT THINGS WITH THIS UNTIL THEY STOP. ' + HIRE_COST + ' COIN AND I WALK WHERE YOU WALK, FOR AS LONG AS WE BOTH LAST.',
+        options:[
+          { label:'YOU ARE HIRED.', cost:() => HIRE_COST, off:recruitBlocker, leave:true, run(w){ payCoin(w.hero, -HIRE_COST); recruit(w, Talk.npc); } },
+          { label:'HOW DO YOU FIGHT?', to:'fight' }, { label:'GOODBYE.', leave:true }] },
+      fight:{ text:'UP CLOSE. I GO FOR WHATEVER IS NEAREST AND I DO NOT TAKE ORDERS IN THE MIDDLE OF IT. PATCH ME UP AFTER AND WE WILL GET ALONG.' }
+    } },
+  marrow:{ name:COMPANIONS.marrow.name, role:COMPANIONS.marrow.role, look:COMPANIONS.marrow.look,
+    lines:{
+      start:{ text:() => questState('hounds') && questState('hounds').done
+            ? 'OSK SAYS YOU PUT FIVE HOUNDS IN THE GROUND. THAT IS FIVE MORE THAN MOST. I COULD WALK WITH SOMEONE LIKE THAT. NO COIN. I JUST WANT THEM GONE.'
+            : 'I TRACK HOUNDS. I DO NOT WALK WITH STRANGERS WHO HAVE NEVER BLED ONE. TALK TO OSK AT THE GATE IF YOU WANT TO CHANGE THAT.',
+        options:[
+          { label:'WALK WITH ME, THEN.', show:() => !!questState('hounds') && questState('hounds').done, off:recruitBlocker, leave:true, run(w){ recruit(w, Talk.npc); } },
+          { label:'HOW DO YOU FIGHT?', to:'fight' }, { label:'GOODBYE.', leave:true }] },
+      fight:{ text:'FROM AS FAR AWAY AS THE RIFLE ALLOWS. KEEP THEM OFF ME AND I WILL KEEP THEM OFF YOU.' }
+    } },
   pip:{ name:'PIP', role:'LAMPLIGHTER', look:{ armour:'clothes', head:'goggles', weapon:'none', skin:0, hair:2 },
     lines:{
       start:{ text:'I LIGHT THE WITCHLAMPS EVERY DUSK. THEY BURN WITHOUT OIL IF YOU ASK THEM RIGHT. ARE YOU FROM OUTSIDE? IS IT TRUE THE HOUNDS ARE MADE OF ASH?',
@@ -175,7 +195,7 @@ function talkOptions(){
   return (line.options || [{ label:'BACK.', to:'start' }]).filter(o => !o.show || o.show());
 }
 function pickTalkOption(w, o){
-  if (o.leave) App.overlay = null;
+  if (o.leave){ App.overlay = null; if (o.run) o.run(w); }
   else if (o.shop){ Object.assign(Shop, { id:Talk.npc.id, pick:null, pages:[0, 0] }); App.overlay = 'shop'; }
   else if (o.to){
     Talk.line = o.to; Talk.reply = null;
@@ -185,7 +205,8 @@ function pickTalkOption(w, o){
 }
 Overlays.talk = function(){
   const w = world, ch = w.hero, person = Talk.npc.person, x = 52, y = 56, width = 280;
-  const lines = wrap(Talk.reply || person.lines[Talk.line].text, 56), options = talkOptions();
+  const said = person.lines[Talk.line].text;                       // a line's text can be a function, for words that change
+  const lines = wrap(Talk.reply || (typeof said === 'function' ? said(w) : said), 56), options = talkOptions();
   const h = 30 + lines.length * 7 + options.length * 11, fresh = Talk.fresh;
   Talk.fresh = false;
   frame(x, y, width, h, 'u1');

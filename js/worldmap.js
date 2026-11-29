@@ -43,11 +43,11 @@ const CAMP_HOURS = 8, CAMP_DANGER = 20, CAMP_BLIGHT = 1;        // (guess)
 
 /* Everything that lasts between areas: the hero, the clock, where you are on
    the world map, and the state of each place you have visited. */
-const Game = { hero:null, clock:0, pos:{ x:0, y:0 }, areas:{}, known:{}, shops:{}, quests:{}, learned:{}, encounters:0 };
+const Game = { hero:null, clock:0, pos:{ x:0, y:0 }, areas:{}, known:{}, shops:{}, quests:{}, learned:{}, party:[], encounters:0 };
 const WorldMap = { busy:false, event:null, x:0, y:0, step:0, hover:null };
 
 function startGame(ch){
-  Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, encounters:0 });
+  Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, party:[], encounters:0 });
   Object.assign(WorldMap, { busy:false, event:null, x:6, y:2, hover:null });
   enterArea('ruin');
 }
@@ -188,7 +188,7 @@ function makeCamp(){
   if (WorldMap.busy || WorldMap.event) return;
   const ch = Game.hero;
   Game.clock += CAMP_HOURS * 60;
-  ch.focus = ch.maxFocus;
+  ch.focus = ch.maxFocus; restParty(.5);
   const eased = Math.min(CAMP_BLIGHT, ch.blight);
   if (eased) addBlight(ch, -eased);            // before healing, so health can fill the room Blight gives back
   ch.hp = Math.min(ch.maxHp, ch.hp + Math.ceil(ch.maxHp / 2));
@@ -294,6 +294,7 @@ Screens.worldmap = function(){
   frame(4, 4, textWidth(banner) + 10, 11, 'u2'); text(banner, 9, 7, 'b3');
   hint = Input.hint || hint || (idle ? (here ? 'CLICK THE MAP TO TRAVEL, OR ENTER ' + here.name : 'CLICK THE MAP TO TRAVEL') : null);
   if (hint && !WorldMap.event){ frame(4, 17, textWidth(hint) + 10, 11, 'u1'); text(hint, 9, 20, 'w'); }
+  drawParty(4, 31);
 
   /* something happened on the road */
   const ev = WorldMap.event;

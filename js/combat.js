@@ -7,7 +7,7 @@
 function newWorld(ch, area, clock){
   const world = {
     area,
-    hero:null, enemies:[], npcs:[], actors:[], objects:[], statics:[], containers:[],
+    hero:null, enemies:[], npcs:[], allies:[], actors:[], homes:{}, objects:[], statics:[], containers:[],
     mode:'explore',              // 'explore' | 'combat' | 'over'
     result:null,                 // 'won' | 'dead' once the fight is settled
     clock,                       // minutes since the first midnight
@@ -27,11 +27,10 @@ function newWorld(ch, area, clock){
       if (loot) world.containers.push({ i, j, code:ch2, name:loot.name, items:loot.items() });
       if (ch2 === 'H') world.entry = { i, j };
       if (ch2 === 'h') world.enemies.push(newEnemy(ENEMIES.ashHound, i, j));
-      if (area.people && area.people[ch2]) world.npcs.push(newNpc(area.people[ch2], i, j));          // town.js
+      if (area.people && area.people[ch2]){ world.npcs.push(newNpc(area.people[ch2], i, j)); world.homes[area.people[ch2]] = { i, j }; }          // town.js
     }
   }
   placeHero(world, ch);
-  world.actors = [world.hero, ...world.enemies, ...world.npcs];
   if (area.intro) say(world, area.intro, 'c4');
   return world;
 }
@@ -40,6 +39,7 @@ function placeHero(world, ch){
   const { i, j } = world.entry;
   world.hero = Object.assign(ch, { kind:'hero', i, j, x:i, y:j, facing:1, guard:0, conditions:{}, alive:true, shake:0, walkFrame:0 });
   world.cam = null; world.result = null; world.casting = null; world.spellMenu = false;
+  placeAllies(world);                // party.js: companions arrive beside you; also fills world.actors
 }
 function newEnemy(def, i, j){
   return { kind:'enemy', def, name:def.name, i, j, x:i, y:j, facing:-1,
@@ -77,8 +77,12 @@ async function heroWalk(world, path){
   let leaving = false;
   for (const t of path){
     if (world.mode === 'combat'){ if (hero.ap < 1) break; hero.ap--; }
+    /* a companion standing in the way swaps places with you */
+    const friend = world.mode === 'explore' && world.allies.find(a => a.alive && a.i === t.i && a.j === t.j);
+    if (friend) allyStep(friend, { i:hero.i, j:hero.j });
     await stepTo(hero, t);
     if (world.mode === 'explore'){
+      followHero(world);
       world.clock += 5;
       hero.focus = Math.min(hero.maxFocus, hero.focus + hero.focusRegen);     // Focus returns as you walk (no resting yet)
       if (enemyNotices(world)){ await startCombat(world); break; }
@@ -94,6 +98,8 @@ async function heroWalk(world, path){
       leaving = true; break;
     }
   }
+  /* give stragglers a moment to catch up */
+  for (let n = 0; n < 3 && !leaving && world.mode === 'explore' && followHero(world); n++) await wait(WALK_MS * .8);
   world.busy = false;
   if (leaving) leaveArea();
 }
@@ -108,7 +114,8 @@ async function startCombat(world, everyone){
      Others elsewhere on the map stay where they are for a later fight. */
   const alert = world.enemies.filter(e => e.alive && (everyone || notices(world, e)));
   const pack = world.enemies.filter(e => e.alive && alert.some(a => tileDist(a, e) <= PACK_RANGE));
-  const fighters = [world.hero, ...pack];
+  settleAllies(world);
+  const fighters = [world.hero, ...world.allies.filter(a => a.alive), ...pack];
   world.fightXp = 0; world.fightKills = 0; world.fightHides = 0;
   for (const a of fighters){
     const base = a.kind === 'hero' ? a.initiative : a.def.AGI + a.def.PER;
@@ -118,7 +125,7 @@ async function startCombat(world, everyone){
   const luck = a => a.kind === 'hero' ? a.stats.LCK : a.def.LCK;
   fighters.sort((a, b) => b.init - a.init || luck(b) - luck(a) || (a.kind === 'hero' ? -1 : 1));
   world.order = fighters; world.turnIndex = -1;
-  say(world, 'THE HOUNDS HAVE YOUR SCENT. INITIATIVE: ' + fighters.map(a => (a.kind === 'hero' ? 'YOU' : 'HOUND') + ' ' + a.init).join(', ') + '.', 'h3');
+  say(world, 'THE HOUNDS HAVE YOUR SCENT. INITIATIVE: ' + fighters.map(a => (a.kind === 'hero' ? 'YOU' : a.kind === 'ally' ? a.name.split(' ')[0] : 'HOUND') + ' ' + a.init).join(', ') + '.', 'h3');
   await wait(500);
   await nextTurn(world);
 }
@@ -135,7 +142,7 @@ async function nextTurn(world){
       if (world.round > 1) actor.focus = Math.min(actor.maxFocus, actor.focus + actor.focusRegen);
       return;                                        // wait for the player
     }
-    await enemyTurn(world, actor);
+    if (actor.kind === 'ally') await allyTurn(world, actor); else await enemyTurn(world, actor);       // party.js
     endOfTurn(actor);
   }
 }
@@ -159,8 +166,9 @@ function checkEnd(world){
   if (world.mode !== 'combat') return;
   const hero = world.hero;
   if (!hero.alive){ world.mode = 'over'; world.result = 'dead'; world.turn = null; return; }
-  if (world.order.every(a => a.kind === 'hero' || !a.alive)){
+  if (world.order.every(a => a.kind !== 'enemy' || !a.alive)){
     world.mode = 'explore'; world.result = 'won'; world.turn = null; world.casting = null; hero.guard = 0;
+    for (const a of world.allies) a.guard = 0;
     world.xpGained = world.fightXp;
     world.levelsGained = grantXp(hero, world.xpGained);
     if (hero.thrown) takeItem(hero, makeWeapon('throwKnife', 0, hero.thrown));              // thrown knives are picked back up
@@ -196,17 +204,19 @@ function hurt(world, target, amount){
     if (d100() <= HIDE_CHANCE + world.hero.skills.survival / 2) world.fightHides++;      // skinned after the fight
     questEvent('kill', target);                  // quests.js
   }
+  if (target.kind === 'ally'){ Game.party.splice(Game.party.indexOf(target), 1); say(world, target.name + ' FALLS AND DOES NOT RISE.', 'h3'); return; }
   say(world, target.kind === 'hero' ? 'YOU FALL. THE ROAD KEEPS WHAT IT TAKES.' : 'THE ' + target.name + ' CRUMBLES TO CINDERS.', target.kind === 'hero' ? 'h3' : 'b3');
 }
 /* Write the log line and floating number for one resolved attack. */
 function reportBlow(world, attacker, target, r, verb){
   const you = attacker.kind === 'hero';
-  const who = you ? 'YOU' : 'THE ' + attacker.name, whom = target.kind === 'hero' ? 'YOU' : 'THE ' + target.name;
+  const called = a => a.kind === 'hero' ? 'YOU' : a.kind === 'ally' ? a.name : 'THE ' + a.name;
+  const who = called(attacker), whom = called(target);
   const odds = ' (ROLLED ' + r.roll + ', NEEDED ' + r.chance + ')';
   if (r.dodged){ say(world, (target.kind === 'hero' ? 'YOU TWIST' : whom + ' TWISTS') + ' ASIDE. LUCKY DODGE!', 'm2'); floater(world, target, 'DODGE', 'm3'); }
   else if (!r.hit){ say(world, who + (you ? ' MISS' : ' MISSES') + ' WITH ' + verb + '.' + odds, 'c3'); floater(world, target, 'MISS', 'c4'); }
   else {
-    say(world, (r.crit ? 'CRITICAL! ' : '') + who + (you ? ' HIT ' : ' HITS ') + whom + ' WITH ' + verb + ' FOR ' + r.damage + '.' + odds, you ? 'w' : 'h3');
+    say(world, (r.crit ? 'CRITICAL! ' : '') + who + (you ? ' HIT ' : ' HITS ') + whom + ' WITH ' + verb + ' FOR ' + r.damage + '.' + odds, you ? 'w' : attacker.kind === 'ally' ? 'c4' : 'h3');
     floater(world, target, (r.crit ? '!' : '') + '-' + r.damage, r.crit ? 'b3' : 'w');
     hurt(world, target, r.damage);
   }
@@ -369,12 +379,13 @@ function heroUse(world, key){
 const heroBandage = world => heroUse(world, 'bandage');
 
 /* ---------- enemy turn ---------- */
-/* An ash hound runs at the hero and bites while it has the AP.
-   A frightened one spends its turn running away instead. */
+/* An ash hound runs at whoever is nearest, you or a companion, and bites
+   while it has the AP. A frightened one spends its turn running away instead. */
 async function enemyTurn(world, e){
-  const hero = world.hero, atk = e.def.attack;
+  const atk = e.def.attack;
   await wait(200);
-  for (let safety = 0; safety < 30 && e.ap > 0 && hero.alive; safety++){
+  for (let safety = 0; safety < 30 && e.ap > 0 && world.hero.alive; safety++){
+    const hero = nearestOf(e, [world.hero, ...world.allies.filter(a => a.alive)]);       // "hero" here is this bite's target
     if (e.conditions.frightened){
       const t = fleeStep(world, e, hero);
       if (!t) break;
