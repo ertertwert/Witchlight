@@ -11,7 +11,8 @@ const VALUES = {
   knife:15, club:25, revolver:80, rifle:140, arcPistol:220, throwKnife:6,
   clothes:10, leathers:60, plate:150, coat:180,
   hat:8, hood:8, goggles:25, potHelm:30,
-  rounds:2, cells:25, bandage:10, toolRoll:30, lockpicks:30
+  rounds:2, cells:25, bandage:10, toolRoll:30, lockpicks:30,
+  jerkin:75, salve:22, tonic:35, scrap:6, rags:3, ashbloom:8, hide:7, glass:20
 };
 for (const table of [WEAPONS, ARMOURS, HEADS, STACKS]) for (const id in table) table[id].value = VALUES[id] || 0;
 
@@ -85,20 +86,29 @@ function sleepAtInn(w){
             shop:true   open their shop
             leave:true  end the talk
           cost(ch) is the coin it needs; off(ch) returns a reason it cannot be picked.
+          show() hides the option when it returns false; then:'name' jumps to a line after run.
+          Quests are offered and paid with questOptions() and acceptOption() from quests.js.
           A line with no options gets a single BACK option. */
+const SPEECH_FOR_BONUS = 45;      // (guess) Speech needed to talk Jory into paying more
 const PEOPLE = {
   osk:{ name:'WARDEN OSK', role:'GATE WARDEN', look:{ armour:'plate', head:'helm', weapon:'rifle', skin:1, hair:4 },
     lines:{
       start:{ text:'HOLD THERE. ROAD DUST AND ALL YOUR OWN TEETH, SO YOU ARE NO HOUND. WELCOME TO LASTLIGHT. KEEP YOUR IRON LOW INSIDE THE WALLS.',
-        options:[{ label:'WHAT IS THIS PLACE?', to:'place' }, { label:'WHAT IS OUT ON THE ROADS?', to:'roads' }, { label:'ANY WORK FOR A TRAVELLER?', to:'work' }, { label:'GOODBYE.', leave:true }] },
+        options:[{ label:'WHAT IS THIS PLACE?', to:'place' }, { label:'WHAT IS OUT ON THE ROADS?', to:'roads' },
+          ...questOptions('hounds', { ask:'ANY WORK FOR A TRAVELLER?', offer:'work', report:'ABOUT THOSE HOUNDS.',
+            waiting:'THE PACK IS NOT THIN ENOUGH YET. FIVE, I SAID. I CAN STILL HEAR THEM AT NIGHT.',
+            thanks:'FIVE FEWER THROATS HOWLING AT MY WALL. THE COUNCIL PAYS ITS DEBTS. HERE.' }),
+          { label:'GOODBYE.', leave:true }] },
       place:{ text:'THE LAST LAMPS BEFORE THE REACH. THE OLD WALLS HELD WHEN THE SKY BURNED, SO PEOPLE STAYED. TILDA TRADES, BROTHER ASHLOCK MENDS, AND JORY RENTS BEDS AT THE KETTLE.' },
       roads:{ text:'HOUNDS, MOSTLY, AND THICKER AFTER DARK. NORTH OF HERE THE GROUND GLOWS AROUND A RING OF STANDING STONES. WE CALL IT THE GLASS BARROW. THE BLIGHT GETS IN YOUR BONES OUT THERE.',
         enter(){ Game.known.barrow = true; } },
-      work:{ text:'NOT TODAY. BUT THE COUNCIL IS ARGUING ABOUT THE HOUNDS, AND ARGUMENTS HERE END IN SOMEONE BEING PAID. ASK ME AGAIN SOON.' }
+      work:{ text:'THE COUNCIL HAS PUT A BOUNTY ON ASH HOUNDS. KILL FIVE, ANYWHERE IN THE REACH, AND COME BACK. SIXTY COIN. I WILL KNOW IF YOU ARE LYING, THE SMELL DOES NOT WASH OFF.',
+        options:[acceptOption('hounds', 'I WILL THIN THEM OUT.', 'GOOD. DO NOT GET EATEN. IT IS BAD FOR TRADE.'), { label:'NOT NOW.', to:'start' }] }
     } },
   tilda:{ name:'TILDA VANE', role:'TRADER', look:{ armour:'coat', head:'hat', weapon:'none', skin:0, hair:1 },
     stock:() => [makeWeapon('revolver'), makeWeapon('knife'), makeWeapon('throwKnife', 0, 4), makeArmour('leathers'), makeArmour('plate'), makeHead('goggles'), makeHead('potHelm'),
-                 makeStack('rounds', 40), makeStack('cells', 3), makeStack('bandage', 6), makeStack('lockpicks', 1)],
+                 makeStack('rounds', 40), makeStack('cells', 3), makeStack('bandage', 6), makeStack('lockpicks', 1),
+                 makeStack('toolRoll', 1), makeStack('scrap', 6), makeStack('rags', 6), makeStack('ashbloom', 2)],
     lines:{
       start:{ text:'EVERYTHING ON THIS TABLE WAS DUG UP, TRADED FOR OR LEFT BEHIND BY SOMEONE WHO NO LONGER NEEDS IT. LOOK ALL YOU LIKE.',
         options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'HOW ARE YOUR PRICES SET?', to:'prices' }, { label:'GOODBYE.', leave:true }] },
@@ -112,7 +122,13 @@ const PEOPLE = {
             run(w){ const ch = w.hero; payCoin(ch, -healCost(ch)); ch.hp = ch.maxHp; return 'HOLD STILL. THERE. YOU WILL SCAR, BUT YOU WILL WALK.'; } },
           { label:'DRAW OUT SOME BLIGHT.', cost:() => BLIGHT_CURE_COST, off:ch => ch.blight ? null : 'NO BLIGHT',
             run(w){ const ch = w.hero; payCoin(ch, -BLIGHT_CURE_COST); addBlight(ch, -1); return ch.blight ? 'THAT IS ONE THREAD OF IT PULLED. THERE IS MORE IN YOU.' : 'THAT IS THE LAST OF IT. YOU ARE CLEAN, FOR NOW.'; } },
-          { label:'WHAT IS THE BLIGHT?', to:'blight' }, { label:'GOODBYE.', leave:true }] },
+          { label:'WHAT IS THE BLIGHT?', to:'blight' },
+          ...questOptions('glass', { ask:'CAN I HELP WITH YOUR WORK?', offer:'glass', report:'ABOUT THE BARROW GLASS.',
+            waiting:'TWO SHARDS, FROM THE BARROW ITSELF. THE CRATE THE OLD PILGRIMS LEFT THERE SHOULD STILL HOLD SOME.',
+            thanks:'IT STILL HUMS. GOOD. TAKE THESE TONICS, AND WATCH MY HANDS: THIS IS HOW THEY ARE MADE.' }),
+          { label:'GOODBYE.', leave:true }] },
+      glass:{ text:'MY TONICS NEED BARROW GLASS, AND MY KNEES NO LONGER NEED THE BARROW. BRING ME TWO SHARDS FROM THE RING OF STONES IN THE NORTH AND I WILL TEACH YOU THE BREWING OF IT.',
+        options:[acceptOption('glass', 'I WILL FETCH THEM.', 'WALK QUICKLY THROUGH THE GLOWING GROUND. IT DOES NOT LIKE VISITORS.'), { label:'NOT NOW.', to:'start' }] },
       blight:{ text:'WHAT WAS LEFT WHEN THE OLD WORLD BURNED ITS MAGIC AND ITS MACHINES TOGETHER. IT SITS IN THE GROUND AND IN SPELLS CAST CARELESSLY. A LITTLE WEAKENS YOU. REST EASES IT. I CAN DRAW OUT THE REST.' }
     } },
   jory:{ name:'OLD JORY', role:'KEEPER OF THE KETTLE', look:{ armour:'leathers', head:'none', weapon:'none', skin:1, hair:3 },
@@ -121,8 +137,15 @@ const PEOPLE = {
         options:[
           { label:'A BED FOR THE NIGHT.', cost:() => INN_COST,
             run(w){ sleepAtInn(w); return 'UP YOU GET. ' + CAMP_HOURS + ' HOURS, AND YOU SNORED THROUGH ALL OF THEM.'; } },
-          { label:'HEARD ANYTHING LATELY?', to:'rumour' }, { label:'GOODBYE.', leave:true }] },
-      rumour:{ text:'A CARAVAN WAS DUE FROM THE WEST THREE DAYS AGO. NO WORD. AND THE HOUNDS HAVE STARTED RUNNING IN BIGGER PACKS, LIKE SOMETHING IS HERDING THEM.' }
+          ...questOptions('caravan', { ask:'HEARD ANYTHING LATELY?', offer:'rumour', report:'ABOUT THE CARAVAN.',
+            waiting:'NOTHING YET? WHERE THE OLD ROAD GIVES OUT IN THE SOUTH-WEST. BRING ME SOMETHING THAT SAYS WHAT BECAME OF THEM.',
+            thanks:'THE LEDGER. SO THAT IS THAT, THEN. MY BROTHER KEPT THIS BOOK. TAKE WHAT I PROMISED.' }),
+          { label:'[SPEECH ' + SPEECH_FOR_BONUS + '] THAT ROAD NEARLY KILLED ME. IT IS WORTH MORE.', show:() => questReady('caravan'),
+            off:ch => ch.skills.speech >= SPEECH_FOR_BONUS ? null : 'SPEECH ' + SPEECH_FOR_BONUS,
+            run:() => 'YOU ARE NOT WRONG, AND I AM TOO TIRED TO HAGGLE OVER THE DEAD. HERE. ' + completeQuest('caravan', 40) },
+          { label:'GOODBYE.', leave:true }] },
+      rumour:{ text:'A CARAVAN WAS DUE FROM THE WEST THREE DAYS AGO. MY BROTHER DROVE THE LEAD WAGON. NOBODY HERE WILL GO AND LOOK. FIFTY COIN IF YOU FIND OUT WHAT HAPPENED. THE HOUNDS RUN IN BIG PACKS OUT THERE, SO GO READY.',
+        options:[acceptOption('caravan', 'I WILL FIND THEM.', 'THE OLD ROAD, WEST AND THEN SOUTH UNTIL IT GIVES OUT. I HAVE MARKED YOUR MAP.'), { label:'NOT NOW.', to:'start' }] }
     } },
   pip:{ name:'PIP', role:'LAMPLIGHTER', look:{ armour:'clothes', head:'goggles', weapon:'none', skin:0, hair:2 },
     lines:{
@@ -149,7 +172,7 @@ async function openTalk(w, npc, path){
 }
 function talkOptions(){
   const line = Talk.npc.person.lines[Talk.line];
-  return line.options || [{ label:'BACK.', to:'start' }];
+  return (line.options || [{ label:'BACK.', to:'start' }]).filter(o => !o.show || o.show());
 }
 function pickTalkOption(w, o){
   if (o.leave) App.overlay = null;
@@ -158,7 +181,7 @@ function pickTalkOption(w, o){
     Talk.line = o.to; Talk.reply = null;
     const line = Talk.npc.person.lines[o.to];
     if (line.enter) line.enter(w);
-  } else if (o.run) Talk.reply = o.run(w);
+  } else if (o.run){ Talk.reply = o.run(w); if (o.then) Talk.line = o.then; }
 }
 Overlays.talk = function(){
   const w = world, ch = w.hero, person = Talk.npc.person, x = 52, y = 56, width = 280;
@@ -198,7 +221,7 @@ Overlays.shop = function(){
   const w = world, ch = w.hero, person = PEOPLE[Shop.id], stock = shopStock(Shop.id);
   dim(); frame(22, 8, 340, 190, 'u1');
   text(person.name + "'S GOODS", 30, 14, 'b3'); textRight('YOUR COIN: ' + coinOf(ch), 354, 14, 'b3');
-  const mine = packItems(ch).filter(item => !(item.kind === 'stack' && item.key === 'coin'));
+  const mine = packItems(ch).filter(item => !(item.kind === 'stack' && (item.key === 'coin' || STACKS[item.key].quest)));
   /* two lists side by side: what you could sell, what you could buy */
   const column = (list, side, x, title, priceOf) => {
     const pages = Math.max(1, Math.ceil(list.length / SHOP_ROWS)), page = Shop.pages[side] = Math.min(Shop.pages[side], pages - 1);

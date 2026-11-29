@@ -6,7 +6,6 @@
 const TAG_BONUS = 15;            // was 20 in rules v0.1, lowered by request
 const ORIGIN_BONUS = 10;
 const START_POINTS = 5;          // extra stat points at creation
-const BANDAGE_HEAL = [6,10];     // (guess) the rules only say a bandage stops bleeding
 const BLIGHT_PER_HP = 3;         // (guess) hard mode: each 3 Blight costs 1 max health
 
 /* All dice go through here, so tests can swap in a fixed sequence. */

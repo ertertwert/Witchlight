@@ -15,7 +15,7 @@ function newWorld(ch, area, clock){
     busy:false,                  // true while an action is animating
     aim:false, casting:null,     // aimed-shot toggle; index of the spell being targeted
     spellMenu:false,             // is the spell list open?
-    log:[], floaters:[], shots:[], cam:null, xpGained:0, fightXp:0, fightKills:0, levelsGained:0
+    log:[], floaters:[], shots:[], cam:null, xpGained:0, fightXp:0, fightKills:0, fightHides:0, levelsGained:0
   };
   for (let j = 0; j < MAP_N; j++){
     world.objects.push([]);
@@ -109,7 +109,7 @@ async function startCombat(world, everyone){
   const alert = world.enemies.filter(e => e.alive && (everyone || notices(world, e)));
   const pack = world.enemies.filter(e => e.alive && alert.some(a => tileDist(a, e) <= PACK_RANGE));
   const fighters = [world.hero, ...pack];
-  world.fightXp = 0; world.fightKills = 0;
+  world.fightXp = 0; world.fightKills = 0; world.fightHides = 0;
   for (const a of fighters){
     const base = a.kind === 'hero' ? a.initiative : a.def.AGI + a.def.PER;
     a.init = base + roll(1, 10);
@@ -166,6 +166,7 @@ function checkEnd(world){
     if (hero.thrown) takeItem(hero, makeWeapon('throwKnife', 0, hero.thrown));              // thrown knives are picked back up
     hero.thrown = 0;
     say(world, 'THE FIGHT IS WON. +' + world.xpGained + ' XP.', 'b3');
+    if (world.fightHides){ takeItem(hero, makeStack('hide', world.fightHides)); say(world, 'YOU SKIN ' + world.fightHides + (world.fightHides === 1 ? ' HIDE' : ' HIDES') + ' WORTH KEEPING.', 'c4'); }
     if (world.levelsGained) say(world, 'YOU REACH LEVEL ' + hero.level + '! ' + hero.pointsToSpend + ' SKILL POINTS TO SPEND.' + (hero.perksToPick ? ' AND A PERK TO CHOOSE.' : ''), 'm2');
   }
 }
@@ -190,7 +191,11 @@ function hurt(world, target, amount){
   target.shake = 220;
   if (target.hp > 0) return;
   target.alive = false;
-  if (target.kind === 'enemy'){ world.fightXp += target.def.xp; world.fightKills++; }
+  if (target.kind === 'enemy'){
+    world.fightXp += target.def.xp; world.fightKills++;
+    if (d100() <= HIDE_CHANCE + world.hero.skills.survival / 2) world.fightHides++;      // skinned after the fight
+    questEvent('kill', target);                  // quests.js
+  }
   say(world, target.kind === 'hero' ? 'YOU FALL. THE ROAD KEEPS WHAT IT TAKES.' : 'THE ' + target.name + ' CRUMBLES TO CINDERS.', target.kind === 'hero' ? 'h3' : 'b3');
 }
 /* Write the log line and floating number for one resolved attack. */
@@ -337,13 +342,31 @@ function heroSwap(world){
   const hero = world.hero; hero.active = 1 - hero.active;
   say(world, 'YOU READY ' + (hero.weapons[hero.active].def.look === 'none' ? 'YOUR ' : 'THE ') + hero.weapons[hero.active].def.name + '.', 'c4');
 }
-function heroBandage(world){
-  const hero = world.hero;
-  if (world.busy || !hero.items.bandage || hero.hp >= hero.maxHp || !spend(world, smallCost(world.hero))) return;
-  hero.items.bandage--;
-  const before = hero.hp; hero.hp = Math.min(hero.maxHp, hero.hp + roll(BANDAGE_HEAL[0], BANDAGE_HEAL[1]) + (hasPerk(hero, 'fieldMedic') ? 4 : 0));
-  say(world, 'YOU BIND YOUR WOUNDS: +' + (hero.hp - before) + ' HEALTH.', 'c4'); floater(world, hero, '+' + (hero.hp - before), 'w');
+const HIDE_CHANCE = 30;           // (guess) % of kills that leave a usable hide, plus half your Survival
+/* Why a bandage, salve or tonic cannot be used right now, or null. */
+function useBlocker(world, key){
+  const hero = world.hero, use = STACKS[key].use;
+  if (!use || !stackCount(hero, key)) return 'NONE LEFT';
+  if (world.busy || world.mode === 'over') return 'NOT NOW';
+  if (use.heal && hero.hp >= hero.maxHp) return 'HEALTH IS FULL';
+  if (use.cure && !hero.blight) return 'NO BLIGHT TO EASE';
+  if (world.mode === 'combat' && (world.turn !== hero || hero.ap < smallCost(hero))) return 'NEEDS ' + smallCost(hero) + ' AP ON YOUR TURN';
+  return null;
 }
+/* Use one bandage, salve or tonic. Healing gains 1 per 15 Medicine (guess). */
+function heroUse(world, key){
+  const hero = world.hero, use = STACKS[key].use;
+  if (useBlocker(world, key) || !spend(world, smallCost(hero))) return;
+  setStack(hero, key, stackCount(hero, key) - 1);
+  if (use.heal){
+    const before = hero.hp;
+    hero.hp = Math.min(hero.maxHp, hero.hp + roll(use.heal[0], use.heal[1]) + Math.floor(hero.skills.medicine / 15) + (hasPerk(hero, 'fieldMedic') ? 4 : 0));
+    say(world, 'YOU USE THE ' + STACKS[key].name + ': +' + (hero.hp - before) + ' HEALTH.', 'c4'); floater(world, hero, '+' + (hero.hp - before), 'w');
+  }
+  if (use.cure){ addBlight(hero, -Math.min(use.cure, hero.blight)); say(world, 'YOU DRINK THE ' + STACKS[key].name + '. BLIGHT ' + hero.blight + '.', 'c4'); }
+  refreshCharacter(hero);
+}
+const heroBandage = world => heroUse(world, 'bandage');
 
 /* ---------- enemy turn ---------- */
 /* An ash hound runs at the hero and bites while it has the AP.

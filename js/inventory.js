@@ -178,7 +178,7 @@ const Pack = { selected:null, menu:null };       // the item or slot id picked i
 /* Double click: do the obvious thing with an item or a worn slot. */
 function quickUse(world, target){
   if (typeof target === 'string') unequipSlot(world, target);
-  else if (target.kind === 'stack'){ if (target.key === 'bandage') heroBandage(world); }
+  else if (target.kind === 'stack'){ if (STACKS[target.key].use) heroUse(world, target.key); }
   else equipItem(world, target);
   Pack.selected = null;
 }
@@ -189,7 +189,7 @@ function packMenuOptions(world, target){
   if (worn) return [{ label:'TAKE OFF', off: !!gearBlocker(world, item.kind), run:() => quickUse(world, target) }];
   const options = [];
   if (item.kind !== 'stack') options.push({ label:'EQUIP', off: !!gearBlocker(world, item.kind), run:() => quickUse(world, item) });
-  else if (item.key === 'bandage') options.push({ label:'USE', off: ch.hp >= ch.maxHp, run:() => heroBandage(world) });
+  else if (STACKS[item.key].use) options.push({ label:'USE', off: !!useBlocker(world, item.key), run:() => heroUse(world, item.key) });
   options.push({ label:'DROP', off: world.busy || App.screen === 'worldmap', run:() => {
     dropItem(world, item.kind === 'stack' ? makeStack(item.key, stackCount(ch, item.key)) : item); Pack.selected = null; } });
   return options;
@@ -258,10 +258,10 @@ Overlays.pack = function(){
         if (worn){ unequipSlot(w, Pack.selected); Pack.selected = null; } else { equipItem(w, chosen); Pack.selected = null; }
       }
       if (why) text(why, 204, 180, 'h3'); else if (fight && chosen.kind === 'weapon') text('COSTS ' + smallCost(ch) + ' AP', 204, 180, 'c3');
-    } else if (chosen.key === 'bandage'){
-      const cant = ch.hp >= ch.maxHp || (fight && (w.turn !== ch || ch.ap < 2)) || w.busy;
-      if (uiButton(204, 164, 44, 'USE', { disabled:cant })) heroBandage(w);
-      if (ch.hp >= ch.maxHp) text('HEALTH IS FULL', 204, 180, 'c3');
+    } else if (STACKS[chosen.key].use){
+      const cant = useBlocker(w, chosen.key);
+      if (uiButton(204, 164, 44, 'USE', { disabled:!!cant })) heroUse(w, chosen.key);
+      if (cant) text(cant, 204, 180, 'c3');
     }
     if (!worn && uiButton(250, 164, 38, 'DROP', { disabled: w.busy || App.screen === 'worldmap', hint: App.screen === 'worldmap' ? 'YOU CAN ONLY DROP THINGS INSIDE A PLACE' : null })){ dropItem(w, chosen); Pack.selected = null; }
   } else {

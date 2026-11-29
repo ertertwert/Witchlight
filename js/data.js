@@ -58,6 +58,7 @@ const ARMOURS = {
   clothes: {icon:'clothes', name:'TRAVEL CLOTHES', physical:0, burn:0, evasion:0,  ward:0,  weight:1,  look:'clothes'},
   leathers:{icon:'leathers', name:'ROAD LEATHERS',  physical:2, burn:1, evasion:0,  ward:0,  weight:4,  look:'leathers'},
   plate:   {icon:'plate', name:'SCRAP PLATE',    physical:5, burn:2, evasion:-6, ward:0,  weight:12, look:'plate'},
+  jerkin:  {icon:'leathers', name:'HOUNDSKIN JERKIN', physical:3, burn:2, evasion:0, ward:0, weight:5, look:'leathers'},
   coat:    {icon:'coat', name:'WARDED COAT',    physical:1, burn:2, evasion:0,  ward:10, weight:3,  look:'coat'}
 };
 
@@ -71,11 +72,21 @@ const HEADS = {
   potHelm:{name:'IRON POT HELM',   physical:1, burn:0, weight:2,   look:'helm',    icon:'helm',    about:'A COOKING POT BEATEN INTO A HELMET.'}
 };
 
-/* Countable things. ammo:true ones are counted in hero.ammo, the rest in hero.items. */
+/* Countable things. ammo:true ones are counted in hero.ammo, the rest in hero.items.
+   use: what happens when you use one. heal:[low, high] restores health (plus 1 per 15 Medicine),
+   cure:n eases Blight. quest:true things cannot be sold. */
 const STACKS = {
   rounds:   {name:'ROUNDS',      weight:0.05, icon:'ammo',    ammo:true, about:'POWDER CARTRIDGES FOR REVOLVERS AND RIFLES.'},
   cells:    {name:'CHARGE CELL', weight:0.3,  icon:'cell',    ammo:true, about:'REFILLS A RELIC WEAPON TO FULL. RARE.'},
-  bandage:  {name:'BANDAGE',     weight:0.1,  icon:'bandage', about:'HEALS 6-10 HEALTH. COSTS 2 AP IN A FIGHT.'},
+  bandage:  {name:'BANDAGE',     weight:0.1,  icon:'bandage', use:{heal:[6,10]},  about:'HEALS 6-10 HEALTH. COSTS 2 AP IN A FIGHT.'},
+  salve:    {name:'ASHBLOOM SALVE', weight:0.2, icon:'salve', use:{heal:[14,20]}, about:'HEALS 14-20 HEALTH. COSTS 2 AP IN A FIGHT.'},
+  tonic:    {name:'BLIGHT TONIC', weight:0.2, icon:'tonic',   use:{cure:2},       about:'EASES 2 BLIGHT. BITTER AS REGRET.'},
+  scrap:    {name:'SCRAP METAL', weight:0.5,  icon:'scrap',   about:'OLD-WORLD OFFCUTS. TINKERING TURNS IT INTO ROUNDS AND BLADES.'},
+  rags:     {name:'CLEAN RAGS',  weight:0.1,  icon:'rags',    about:'BOILED CLOTH FOR BANDAGES AND STITCHING.'},
+  ashbloom: {name:'ASHBLOOM',    weight:0.1,  icon:'leaf',    about:'A GREY HERB THAT GROWS WHERE FIRES DIED. FOUND BY FORAGING AT CAMP.'},
+  hide:     {name:'HOUND HIDE',  weight:0.6,  icon:'hide',    about:'CINDER-TOUGH SKIN FROM AN ASH HOUND.'},
+  glass:    {name:'BARROW GLASS', weight:0.3, icon:'shard',   about:'A HUMMING SHARD FROM THE GLASS BARROW. IT HOLDS A CHARGE.'},
+  ledger:   {name:'CARAVAN LEDGER', weight:0.3, icon:'ledger', quest:true, about:'THE BOOK OF A CARAVAN THAT NEVER ARRIVED.'},
   toolRoll: {name:'TOOL ROLL',   weight:1,    icon:'pouch',   about:'PLIERS, FILES AND WIRE FOR TINKERING. NO USE YET.'},
   lockpicks:{name:'LOCKPICKS',   weight:0.2,  icon:'pouch',   about:'FOR LOCKS + TRAPS. NO LOCKS IN THIS RUIN YET.'},
   coin:     {name:'COIN',        weight:0.01, icon:'coin',    about:'STAMPED SCRAP THAT PASSES FOR MONEY. SPEND IT IN TOWN.'}

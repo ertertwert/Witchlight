@@ -36,17 +36,18 @@ const TERRAIN = {
 const LOCATIONS = [
   { id:'ruin',   x:6,  y:2,  name:'THE HOLLOW RUIN',  icon:'ruin',   area:'ruin' },
   { id:'barrow', x:24, y:2,  name:'THE GLASS BARROW', icon:'barrow', area:'barrow' },
-  { id:'town',   x:26, y:11, name:'LASTLIGHT',        icon:'town',   area:'lastlight' }
+  { id:'town',   x:26, y:11, name:'LASTLIGHT',        icon:'town',   area:'lastlight' },
+  { id:'caravan', x:3, y:12, name:'THE BROKEN CARAVAN', icon:'wreck', area:'caravan', hidden:true }     // hidden: not on the map until a quest marks it
 ];
 const CAMP_HOURS = 8, CAMP_DANGER = 20, CAMP_BLIGHT = 1;        // (guess)
 
 /* Everything that lasts between areas: the hero, the clock, where you are on
    the world map, and the state of each place you have visited. */
-const Game = { hero:null, clock:0, pos:{ x:0, y:0 }, areas:{}, known:{}, shops:{}, encounters:0 };
+const Game = { hero:null, clock:0, pos:{ x:0, y:0 }, areas:{}, known:{}, shops:{}, quests:{}, learned:{}, encounters:0 };
 const WorldMap = { busy:false, event:null, x:0, y:0, step:0, hover:null };
 
 function startGame(ch){
-  Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, encounters:0 });
+  Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, encounters:0 });
   Object.assign(WorldMap, { busy:false, event:null, x:6, y:2, hover:null });
   enterArea('ruin');
 }
@@ -65,7 +66,8 @@ function leaveArea(){
 }
 
 const worldChar = (x, y) => (WORLD_ROWS[y] || '')[x] || '^';
-const locationAt = (x, y) => LOCATIONS.find(l => l.x === x && l.y === y) || null;
+const onMap = l => !l.hidden || !!Game.known[l.id];
+const locationAt = (x, y) => LOCATIONS.find(l => l.x === x && l.y === y && onMap(l)) || null;
 const terrainAt = (x, y) => TERRAIN[worldChar(x, y)] || TERRAIN['='];      // places sit on the road
 const isRoadLike = (x, y) => worldChar(x, y) === '=' || !!locationAt(x, y);
 
@@ -116,7 +118,7 @@ async function travel(path){
     Game.clock += travelMinutes(ch, terrain);
     ch.focus = Math.min(ch.maxFocus, ch.focus + ch.focusRegen);
     if (terrain.blight && d100() > ch.blightRes){ addBlight(ch, terrain.blight); say(world, 'THE BLIGHT SEEPS IN. BLIGHT ' + ch.blight + '.', 'm2'); }
-    for (const l of LOCATIONS) if (!Game.known[l.id] && Math.max(Math.abs(l.x - cell.x), Math.abs(l.y - cell.y)) <= 4){
+    for (const l of LOCATIONS) if (!Game.known[l.id] && !l.hidden && Math.max(Math.abs(l.x - cell.x), Math.abs(l.y - cell.y)) <= 4){
       Game.known[l.id] = true; say(world, 'YOU SIGHT ' + l.name + '.', 'b3'); }
     const here = locationAt(cell.x, cell.y);
     if (!here && d100() <= encounterChance(ch, terrain.danger)){ randomEncounter(false); break; }
@@ -152,7 +154,8 @@ function randomEncounter(asleep){
 function showEvent(title, textLine, buttons){ WorldMap.event = { title, text:textLine, buttons }; }
 function randomLoot(){
   const table = [() => makeStack('rounds', roll(4, 8)), () => makeStack('bandage', roll(1, 2)), () => makeStack('coin', roll(5, 20)),
-                 () => makeStack('cells', 1), () => makeWeapon('throwKnife', 0, roll(1, 2))];
+                 () => makeStack('cells', 1), () => makeWeapon('throwKnife', 0, roll(1, 2)),
+                 () => makeStack('scrap', roll(1, 3)), () => makeStack('rags', roll(1, 3)), () => makeStack('ashbloom', roll(1, 2))];
   const a = roll(0, table.length - 1), b = (a + roll(1, table.length - 1)) % table.length;
   return [table[a](), table[b]()];
 }
@@ -190,18 +193,22 @@ function makeCamp(){
   if (eased) addBlight(ch, -eased);            // before healing, so health can fill the room Blight gives back
   ch.hp = Math.min(ch.maxHp, ch.hp + Math.ceil(ch.maxHp / 2));
   say(world, 'YOU CAMP FOR ' + CAMP_HOURS + ' HOURS. FOCUS RESTORED, WOUNDS EASED.' + (eased ? ' BLIGHT ' + ch.blight + '.' : ''), 'c4');
+  /* Survival is your % chance to forage ashbloom while you camp (guess) */
+  if (d100() <= ch.skills.survival){ const n = roll(1, 2); takeItem(ch, makeStack('ashbloom', n)); say(world, 'YOU FORAGE ' + n + ' ASHBLOOM NEAR CAMP.', 'b3'); }
   if (!locationAt(Game.pos.x, Game.pos.y) && d100() <= encounterChance(ch, CAMP_DANGER)) randomEncounter(true);
 }
 function enterHere(){
   const here = locationAt(Game.pos.x, Game.pos.y);
   if (!here || WorldMap.busy || WorldMap.event) return;
-  if (here.closed) showEvent(here.name, here.closed, [{ label:'OK' }]); else enterArea(here.area);
+  Game.known[here.id] = true;
+  enterArea(here.area);
 }
 
 /* ---------- pictures ---------- */
 const WORLD_ICONS = {
   ruin:  ["............","..kkk.......",".kCCkk..kk..",".kCcCk.kCCk.",".kCcCkkkCck.",".kCccCCCCck.",".kcccccccck.","..kkkkkkkk..","............","............","............","............"],
   town:  ["............",".....kk.....","....kRRk.kk.","...kRRRRkRRk","..kRRRRRRRRk","..kWWkWWkWWk","..kWyWWkWyWk","..kWWWWkWWWk","kkkkkkkkkkkk","kPkPkPkPkPkP","kkkkkkkkkkkk","............"],
+  wreck: ["............","............","...kkkkk....","..kWWWWWk...","..kWyWWWk.k.","..kWWWWkkkPk",".kkkkkkPPPk.",".kPkkPkkkk..","..kk.kk.....","............","............","............"],
   barrow:["............",".....M......","....kmk.....","....kCk.....","....kmk.....","....kCk..k..",".k..kmk.kck.","kck.kCk.kck.","kck.kCk.kkk.",".m.mkkkm.m..","..m.m.m.m...","............"]
 };
 const WORLD_ICON_MAP = { k:'k', C:'c4', c:'c2', R:'r3', W:'l3', y:'b3', P:'l2', M:'m3', m:'m2' };
@@ -227,7 +234,7 @@ function drawWorldCell(x, y){
 }
 const worldSprite = () => bake('worldmap', WORLD_W * CELL, WORLD_H * CELL, 0, 0, 0, 0, () => {
   for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) drawWorldCell(x, y);
-  for (const l of LOCATIONS) sprite(WORLD_ICONS[l.icon], WORLD_ICON_MAP, l.x * CELL, l.y * CELL);
+  for (const l of LOCATIONS) if (!l.hidden) sprite(WORLD_ICONS[l.icon], WORLD_ICON_MAP, l.x * CELL, l.y * CELL);
 });
 function hoursText(minutes){ const h = minutes / 60 | 0, m = minutes % 60; return (h ? h + 'H' : '') + (h && m ? ' ' : '') + (m || !h ? m + 'M' : ''); }
 
@@ -239,8 +246,10 @@ Screens.worldmap = function(){
   rect(0, 0, SCREEN_W, SCREEN_H, 'k');
   stamp(worldSprite(), 0, 0);
 
-  /* place names, once you have seen them */
+  /* place names, once you have seen them. Hidden places are drawn only once a quest marks them. */
   for (const l of LOCATIONS){
+    if (!onMap(l)) continue;
+    if (l.hidden) sprite(WORLD_ICONS[l.icon], WORLD_ICON_MAP, l.x * CELL, l.y * CELL);
     const name = Game.known[l.id] ? l.name : 'UNKNOWN', x = clamp(l.x * CELL + 6 - (textWidth(name) >> 1), 2, SCREEN_W - textWidth(name) - 2), y = l.y * CELL + 14;
     text(name, x + 1, y + 1, 'k'); text(name, x, y, Game.known[l.id] ? 'w' : 'c3');
   }
@@ -248,7 +257,7 @@ Screens.worldmap = function(){
   /* the route to the cell under the pointer */
   let hint = null;
   const hx = Input.x / CELL | 0, hy = Input.y / CELL | 0;
-  if (idle && !Input.blocked && Input.x >= 0 && Input.y >= 0 && Input.y < WORLD_H * CELL && !(hx === Game.pos.x && hy === Game.pos.y)){
+  if (idle && !Input.blocked && !pointerIn(296, 0, 88, 18) && Input.x >= 0 && Input.y >= 0 && Input.y < WORLD_H * CELL && !(hx === Game.pos.x && hy === Game.pos.y)){
     const terrain = terrainAt(hx, hy), place = locationAt(hx, hy);
     if (!WorldMap.hover || WorldMap.hover.x !== hx || WorldMap.hover.y !== hy) WorldMap.hover = { x:hx, y:hy, path:worldPath(Game.pos, { x:hx, y:hy }) };
     const path = WorldMap.hover.path, label = place ? (Game.known[place.id] ? place.name : 'AN UNKNOWN PLACE') : terrain.name;
@@ -279,6 +288,8 @@ Screens.worldmap = function(){
   const under = terrainAt(Game.pos.x, Game.pos.y);
   text(here ? 'AT ' + here.name : under.name + ' - ' + hoursText(travelMinutes(ch, under)) + ' A STEP', 255, 208, 'c4');
 
+  if (uiButton(300, 3, 40, 'QUESTS', { disabled: !idle, hint:'JOURNAL: YOUR QUESTS (J)' })) App.overlay = 'journal';
+  if (uiButton(342, 3, 38, 'CRAFT', { disabled: !idle, hint:'CRAFTING: MAKE THINGS FROM MATERIALS (K)' })) App.overlay = 'craft';
   const banner = 'DAY ' + ((Game.clock / 1440 | 0) + 1) + ' - ' + clockText(Game.clock) + ' - ' + WORLD_NAME;
   frame(4, 4, textWidth(banner) + 10, 11, 'u2'); text(banner, 9, 7, 'b3');
   hint = Input.hint || hint || (idle ? (here ? 'CLICK THE MAP TO TRAVEL, OR ENTER ' + here.name : 'CLICK THE MAP TO TRAVEL') : null);

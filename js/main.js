@@ -28,7 +28,7 @@ addEventListener('keydown', e => {
   if (e.key === ' ' || e.key === 'Backspace') e.preventDefault();
 });
 
-const HOTKEYS = { c:'sheet', i:'pack' };
+const HOTKEYS = { c:'sheet', i:'pack', j:'journal', k:'craft' };
 let lastTime = performance.now();
 function frameLoop(now){
   const dt = Math.min(50, now - lastTime); lastTime = now;
@@ -42,7 +42,7 @@ function frameLoop(now){
     Input.blocked = false; Input.click = click;
     if (Input.keys.includes('Escape')) App.overlay = null; else Overlays[App.overlay]();
   }
-  /* C opens the character sheet and I the pack; the same key closes it again. */
+  /* C opens the character sheet, I the pack, J the journal and K crafting; the same key closes it again. */
   if (App.screen === 'play' || App.screen === 'worldmap') for (const key of Input.keys){
     const panel = HOTKEYS[key.toLowerCase()];
     if (panel && !['loot', 'options', 'levelup', 'talk', 'shop'].includes(wasOpen)) App.overlay = wasOpen === panel ? null : panel;

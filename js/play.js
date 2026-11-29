@@ -51,7 +51,7 @@ const actorScreen = (a, ox, oy) => [ox + Math.round((a.x - a.y) * 16), oy + Math
 function findHover(w, ox, oy){
   const hero = w.hero, combat = w.mode === 'combat';
   if (w.busy || w.result || w.mode === 'over' || Input.blocked) return null;
-  if (Input.x < 0 || Input.y < 0 || Input.y >= HUD_Y || pointerIn(204, 0, 180, 18)) return null;
+  if (Input.x < 0 || Input.y < 0 || Input.y >= HUD_Y || pointerIn(118, 0, 266, 18)) return null;
   if (w.spellMenu && pointerIn(...spellMenuRect(w))) return null;
   if (combat && w.turn !== hero) return null;
   /* an enemy's picture is taller than its tile, so test the picture first */
@@ -207,7 +207,7 @@ function drawHud(w){
   if (uiButton(X[1], 178, 42, 'CAST', { disabled:!canCast, hot: !!casting || w.spellMenu, hint:castHint })){ w.spellMenu = !w.spellMenu; w.casting = null; }
   if (!canCast) w.spellMenu = false;
   if (uiButton(X[2], 178, 42, 'BANDAGE', { disabled: !(myTurn || free) || !hero.items.bandage || hero.hp >= hero.maxHp,
-      hint: 'BANDAGE X' + (hero.items.bandage || 0) + ': HEALS ' + BANDAGE_HEAL.join('-') + ', ' + cost2 })) heroBandage(w);
+      hint: 'BANDAGE X' + (hero.items.bandage || 0) + ': HEALS ' + STACKS.bandage.use.heal.join('-') + ', ' + cost2 })) heroBandage(w);
   const spare = d.mag ? hero.ammo[d.ammo] + ' ' + d.ammo.toUpperCase() + ' SPARE' : 'NOTHING TO LOAD';
   if (uiButton(X[0], 192, 42, 'RELOAD', { disabled: !(myTurn || free) || !canReload(hero), hint: 'RELOAD: ' + spare + ', ' + cost2 })) heroReload(w);
   if (uiButton(X[1], 192, 42, 'SWAP', { disabled: !(myTurn || free), hint: 'SWAP TO ' + other.def.name + ': ' + cost2 })) heroSwap(w);
@@ -245,6 +245,8 @@ function drawTopBar(w, hover){
   if (!hint && w.mode === 'explore' && !w.result) hint = w.area.town ? 'CLICK SOMEONE TO TALK. THE BRASS ARROWS LEAD OUT.' : w.enemies.some(e => e.alive) ? 'CLICK A TILE TO WALK' : 'WALK TO THE BRASS ARROWS AT A ROAD END TO LEAVE';
   if (hint){ frame(4, 17, textWidth(hint) + 10, 11, 'u1'); text(hint, 9, 20, 'w'); }
   if ((w.hero.pointsToSpend || w.hero.perksToPick) && !w.result && w.mode === 'explore' && uiButton(206, 3, 56, 'LEVEL UP', { hot:true, hint:'SPEND YOUR LEVEL GAINS (L)' })) openLevelUp();
+  if (uiButton(120, 3, 40, 'QUESTS', { hint:'JOURNAL: YOUR QUESTS (J)' })) App.overlay = 'journal';
+  if (uiButton(162, 3, 36, 'CRAFT', { hint:'CRAFTING: MAKE THINGS FROM MATERIALS (K)' })) App.overlay = 'craft';
   if (uiButton(264, 3, 34, 'PACK', { hint:'PACK: WHAT YOU CARRY AND WEAR (I)' })) App.overlay = 'pack';
   if (uiButton(300, 3, 36, 'SHEET', { hint:'CHARACTER SHEET (C)' })) App.overlay = 'sheet';
   if (uiButton(338, 3, 42, 'OPTIONS')) App.overlay = 'options';
