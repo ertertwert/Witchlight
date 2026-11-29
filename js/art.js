@@ -300,6 +300,12 @@ function drawCrate(cx, cy){
   block(cx, cy, 7, 9, (u, w, X, Y, edge) => edge ? 'l2' : 'l3', wood('l3','l2'), wood('l2','l1'));
   px(cx - 4, cy - 2, 'b3'); px(cx + 3, cy - 2, 'b2');
 }
+/* The iron-bound strongbox in the house you can buy (home.js). */
+function drawStrongbox(cx, cy){
+  block(cx, cy, 7, 10, (u, w, X, Y, edge) => edge ? 'c2' : 'c3', (ax, v) => v === 0 ? 'c4' : v === 5 ? 'b2' : ax % 6 === 5 ? 'c1' : 'c2',
+                       (ax, v) => v === 0 ? 'c3' : v === 5 ? 'b1' : ax % 6 === 5 ? 'k' : 'c1');
+  px(cx - 4, cy - 3, 'b3'); px(cx - 4, cy - 2, 'b2');
+}
 /* Props for camps, caves, vaults and crypts. */
 function drawTent(cx, cy){
   for (let x = -12; x < 12; x++){

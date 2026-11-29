@@ -16,7 +16,10 @@ const VALUES = {
   jerkin:75, salve:22, tonic:35, scrap:6, rags:3, ashbloom:8, hide:7, glass:20,
   hatchet:30, maul:120, scattergun:150, arcLance:400, kingsBlade:350, fireFlask:14,
   platedJerkin:130, reaverMail:120, foundryPlate:320, saltCloak:160,
-  houndHood:25, reaverHelm:60, wardedHood:90, crown:300, tea:14, tar:8
+  houndHood:25, reaverHelm:60, wardedHood:90, crown:300, tea:14, tar:8,
+  /* late-game gear: something to save up for (guess) */
+  longarm:650, stormPistol:800, glassSabre:600, poleaxe:700,
+  wardenHarness:900, duskweave:1000, carapace:1600, watchVisor:450, circlet:500
 };
 for (const table of [WEAPONS, ARMOURS, HEADS, STACKS]) for (const id in table) table[id].value = VALUES[id] || 0;
 
@@ -31,9 +34,13 @@ const sellPrice = (ch, item) => Math.max(1, Math.floor(itemDef(item).value * sel
 const coinOf = ch => stackCount(ch, 'coin');
 function payCoin(ch, n){ if (n) playSound('coin'); setStack(ch, 'coin', coinOf(ch) + n); refreshCharacter(ch); }
 
-/* A trader's shelves are made the first time you look, then kept for the whole game. */
+/* A trader's shelves are made the first time you look, then kept for the whole game.
+   "late" is the dear gear. It is added once and remembered with a flag, so a
+   game saved before that gear existed still gets it on the shelves. */
 function shopStock(id){
-  if (!Game.shops[id]) Game.shops[id] = PEOPLE[id].stock();
+  const person = PEOPLE[id];
+  if (!Game.shops[id]) Game.shops[id] = person.stock();
+  if (person.late && !Game.flags['late_' + id]){ Game.flags['late_' + id] = true; Game.shops[id].push(...person.late()); }
   return Game.shops[id];
 }
 function addToStock(stock, item){
@@ -72,9 +79,10 @@ function sellItem(ch, stock, item, n = 1){
 /* ---------- services ---------- */
 const HEAL_HP_PER_COIN = 2, BLIGHT_CURE_COST = 12, INN_COST = 10, INN_BLIGHT = 2;      // (guess)
 const healCost = ch => Math.ceil((ch.maxHp - ch.hp) / HEAL_HP_PER_COIN);
-function sleepAtInn(w){
+function sleepAtInn(w){ sleepInBed(w, INN_COST); }
+function sleepInBed(w, cost){
   const ch = w.hero;
-  payCoin(ch, -INN_COST);
+  payCoin(ch, -cost);
   w.clock += CAMP_HOURS * 60;
   if (ch.blight) addBlight(ch, -Math.min(INN_BLIGHT, ch.blight));
   ch.hp = ch.maxHp; ch.focus = ch.maxFocus; restParty(1);
@@ -93,18 +101,29 @@ function sleepAtInn(w){
           text can be a function when the words depend on what has happened.
           show() hides the option when it returns false; then:'name' jumps to a line after run.
           Quests are offered and paid with questOptions() and acceptOption() from quests.js.
-          A line with no options gets a single BACK option. */
+          A line with no options gets a single BACK option.
+   teaches: skills this person will train you in for coin. The talk panel adds
+          the "CAN YOU TEACH ME?" option by itself (see training, further down).
+   late:  dear late-game gear added to their shop (see shopStock). */
 const HIRE_COST = 80, EMBER_COST = 120;      // (guess) coin to hire a sellsword, and a cinder-singer
+const HOME_COST = 600;                       // (guess) coin for the house in Lastlight (home.js)
 const SPEECH_FOR_BONUS = 45;      // (guess) Speech needed to talk Jory into paying more
 const PEOPLE = {
   osk:{ name:'WARDEN OSK', role:'GATE WARDEN', look:{ armour:'plate', head:'helm', weapon:'rifle', skin:1, hair:4 },
+    teaches:['guns', 'survival'],
     lines:{
       start:{ text:'HOLD THERE. ROAD DUST AND ALL YOUR OWN TEETH, SO YOU ARE NO HOUND. WELCOME TO LASTLIGHT. KEEP YOUR IRON LOW INSIDE THE WALLS.',
         options:[{ label:'WHAT IS THIS PLACE?', to:'place' }, { label:'WHAT IS OUT ON THE ROADS?', to:'roads' },
           ...questOptions('hounds', { ask:'ANY WORK FOR A TRAVELLER?', offer:'work', report:'ABOUT THOSE HOUNDS.',
             waiting:'THE PACK IS NOT THIN ENOUGH YET. FIVE, I SAID. I CAN STILL HEAR THEM AT NIGHT.',
             thanks:'FIVE FEWER THROATS HOWLING AT MY WALL. THE COUNCIL PAYS ITS DEBTS. HERE.' }),
+          { label:'IS THERE A HOUSE TO BE HAD HERE?', to:'house', show:() => !Game.flags.home },
           { label:'GOODBYE.', leave:true }] },
+      house:{ text:'THE OLD GATEHOUSE IN THE SOUTH CORNER, ACROSS FROM THE KETTLE. LOW WALLS, A DRY BED AND AN IRON STRONGBOX NOBODY HAS THE KEY TO BUT ME. ' + HOME_COST + ' COIN TO THE COUNCIL AND THE KEY IS YOURS.',
+        options:[{ label:'I WILL TAKE IT.', cost:() => HOME_COST, then:'start',
+            run(w){ payCoin(w.hero, -HOME_COST); Game.flags.home = true; playSound('quest');
+              return 'THEN IT IS YOURS. THE STRONGBOX KEEPS WHATEVER YOU PUT IN IT, AND THE BED COSTS YOU NOTHING. WELCOME HOME, CITIZEN.'; } },
+          { label:'NOT NOW.', to:'start' }] },
       place:{ text:'THE LAST LAMPS BEFORE THE REACH. THE OLD WALLS HELD WHEN THE SKY BURNED, SO PEOPLE STAYED. TILDA TRADES, BROTHER ASHLOCK MENDS, AND JORY RENTS BEDS AT THE KETTLE.' },
       roads:{ text:'HOUNDS, MOSTLY, AND THICKER AFTER DARK. NORTH OF HERE THE GROUND GLOWS AROUND A RING OF STANDING STONES. WE CALL IT THE GLASS BARROW. THE BLIGHT GETS IN YOUR BONES OUT THERE.',
         enter(){ Game.known.barrow = true; } },
@@ -112,6 +131,7 @@ const PEOPLE = {
         options:[acceptOption('hounds', 'I WILL THIN THEM OUT.', 'GOOD. DO NOT GET EATEN. IT IS BAD FOR TRADE.'), { label:'NOT NOW.', to:'start' }] }
     } },
   tilda:{ name:'TILDA VANE', role:'TRADER', look:{ armour:'coat', head:'hat', weapon:'none', skin:0, hair:1 },
+    teaches:['barter'], late:() => [makeWeapon('glassSabre'), makeHead('watchVisor')],
     stock:() => [makeWeapon('revolver'), makeWeapon('knife'), makeWeapon('throwKnife', 0, 4), makeArmour('leathers'), makeArmour('plate'), makeHead('goggles'), makeHead('potHelm'),
                  makeStack('rounds', 40), makeStack('cells', 3), makeStack('bandage', 6), makeStack('lockpicks', 1),
                  makeStack('toolRoll', 1), makeStack('scrap', 6), makeStack('rags', 6), makeStack('ashbloom', 2), makeWeapon('hatchet'), makeStack('tea', 2)],
@@ -121,6 +141,7 @@ const PEOPLE = {
       prices:{ text:'BY HOW WELL YOU HAGGLE. A SHARP TONGUE PAYS LESS AND SELLS FOR MORE. YOURS LOOKS TO BE WORTH ABOUT WHAT I AM OFFERING.' }
     } },
   ashlock:{ name:'BROTHER ASHLOCK', role:'BLIGHTWRIGHT', look:{ armour:'coat', head:'hood', weapon:'none', skin:2, hair:3 },
+    teaches:['medicine', 'mending'],
     lines:{
       start:{ text:'SIT. LET ME SEE WHAT THE ROAD HAS DONE TO YOU. FLESH I CAN CLOSE FOR A FEW COIN. THE BLIGHT TAKES LONGER, AND IT NEVER THANKS ME.',
         options:[
@@ -138,6 +159,7 @@ const PEOPLE = {
       blight:{ text:'WHAT WAS LEFT WHEN THE OLD WORLD BURNED ITS MAGIC AND ITS MACHINES TOGETHER. IT SITS IN THE GROUND AND IN SPELLS CAST CARELESSLY. A LITTLE WEAKENS YOU. REST EASES IT. I CAN DRAW OUT THE REST.' }
     } },
   jory:{ name:'OLD JORY', role:'KEEPER OF THE KETTLE', look:{ armour:'leathers', head:'none', weapon:'none', skin:1, hair:3 },
+    teaches:['speech'],
     lines:{
       start:{ text:'THE LAMP AND KETTLE. STEW IS HOT, BEDS ARE DRY, AND NOTHING WITH FOUR LEGS GETS PAST THE DOOR. YOU LOOK LIKE YOU COULD USE ALL THREE.',
         options:[
@@ -173,6 +195,7 @@ const PEOPLE = {
     } },
   /* ----- Cinderford ----- */
   vessa:{ name:'HARROW VESSA', role:'GUNSMITH', look:{ armour:'leathers', head:'goggles', weapon:'none', skin:2, hair:0 },
+    teaches:['guns', 'relic', 'tinker', 'machine'], late:() => [makeWeapon('longarm'), makeWeapon('stormPistol'), makeArmour('carapace')],
     stock:() => [makeWeapon('rifle'), makeWeapon('scattergun'), makeWeapon('arcPistol'), makeWeapon('club'), makeArmour('coat'), makeArmour('plate'), makeHead('hat'),
                  makeStack('rounds', 60), makeStack('cells', 5), makeStack('scrap', 8), makeStack('bandage', 4)],
     lines:{
@@ -187,6 +210,7 @@ const PEOPLE = {
       town:{ text:'A FORGE WITH A TOWN STUCK TO IT. THE RIVER LEFT, THE COAL DID NOT. EVERYTHING WITH AN EDGE BETWEEN HERE AND LASTLIGHT STARTED ON OUR ANVILS.' }
     } },
   halda:{ name:'REEVE HALDA', role:'REEVE OF CINDERFORD', look:{ armour:'coat', head:'none', weapon:'revolver', skin:1, hair:3 },
+    teaches:['speech'],
     lines:{
       start:{ text:'I KEEP THIS TOWN FED, ARMED AND ARGUING. IF YOU CAN HOLD A WEAPON AND FOLLOW A ROAD, I HAVE USES FOR YOU.',
         options:[
@@ -213,6 +237,7 @@ const PEOPLE = {
           { label:'GOODBYE.', leave:true }] }
     } },
   fen:{ name:'FEN', role:'LOCKSMITH', look:{ armour:'clothes', head:'hood', weapon:'none', skin:2, hair:4 },
+    teaches:['locks', 'sneak'],
     stock:() => [makeStack('lockpicks', 3), makeStack('toolRoll', 1), makeStack('scrap', 4), makeWeapon('knife'), makeWeapon('throwKnife', 0, 5)],
     lines:{
       start:{ text:'EVERY LOCK IS A QUESTION SOMEBODY THOUGHT WAS CLEVER. I SELL THE ANSWERS.',
@@ -221,6 +246,7 @@ const PEOPLE = {
     } },
   /* ----- Thistle's Hollow ----- */
   thistle:{ name:'NAN THISTLE', role:'HERMIT', look:{ armour:'coat', head:'hood', weapon:'none', skin:1, hair:3 },
+    teaches:['whisper', 'kindling', 'survival'],
     stock:() => [makeStack('salve', 3), makeStack('tonic', 2), makeStack('ashbloom', 5), makeStack('rags', 4), makeStack('bandage', 3)],
     lines:{
       start:{ text:'SIT IF YOU ARE SITTING. THE FIRE DOES NOT MIND WHO IT WARMS. I HAVE SALVES, AND I HAVE STORIES, AND ONLY ONE OF THEM COSTS COIN.',
@@ -230,6 +256,7 @@ const PEOPLE = {
     } },
   /* ----- Saltmouth ----- */
   brine:{ name:'MOTHER BRINE', role:'SALT-WIFE', look:{ armour:'coat', head:'hat', weapon:'none', skin:2, hair:3 },
+    teaches:['barter', 'throwing'], late:() => [makeArmour('duskweave'), makeHead('circlet')],
     stock:() => [makeWeapon('hatchet'), makeWeapon('throwKnife', 0, 6), makeWeapon('fireFlask', 0, 3), makeArmour('saltCloak'),
                  makeStack('tea', 4), makeStack('salve', 3), makeStack('tonic', 2), makeStack('bandage', 6), makeStack('rounds', 40), makeStack('cells', 3),
                  makeStack('tar', 5), makeStack('rags', 6), makeStack('ashbloom', 4), makeStack('lockpicks', 1)],
@@ -245,6 +272,7 @@ const PEOPLE = {
         options:[acceptOption('sack', 'FIVE SHARDS. DONE.', 'EAST ALONG THE SHORE ROAD, THEN ON ACROSS THE FLATS. I HAVE MARKED IT.'), { label:'NOT NOW.', to:'start' }] }
     } },
   vale:{ name:'CAPTAIN ORRIN VALE', role:'SHORE WATCH', look:{ armour:'plate', head:'hat', weapon:'rifle', skin:0, hair:3 },
+    teaches:['guns', 'melee'],
     lines:{
       start:{ text:'SALTMOUTH HAS TWELVE RIFLES AND TWO PROBLEMS TOO BIG FOR THEM. YOU HAVE THE LOOK OF SOMEONE WHO GOES LOOKING FOR THAT KIND.',
         options:[
@@ -261,6 +289,7 @@ const PEOPLE = {
         options:[acceptOption('chief', 'I WILL TAKE THE HEAD.', 'THE CHIEF SHOOTS FROM BEHIND THE BRUTES. DO NOT FIGHT THEM IN THE GATE.'), { label:'NOT NOW.', to:'start' }] }
     } },
   hob:{ name:'HOB', role:'KEEPER OF THE DRY DOCK', look:{ armour:'clothes', head:'hood', weapon:'none', skin:1, hair:0 },
+    teaches:['medicine'],
     lines:{
       start:{ text:'THE DRY DOCK. IT WAS A BOAT ONCE. NOW IT HAS BEDS IN IT, AND A POT, AND ME. I SET BONES AND I KNOW A LITTLE BLIGHT-DRAWING.',
         options:[
@@ -273,6 +302,7 @@ const PEOPLE = {
           { label:'GOODBYE.', leave:true }] }
     } },
   sul:{ name:'IRONHAND SUL', role:'ARMOURER', look:{ armour:'leathers', head:'none', weapon:'club', skin:1, hair:4 },
+    teaches:['melee', 'tinker'], late:() => [makeArmour('wardenHarness'), makeWeapon('poleaxe')],
     stock:() => [makeArmour('leathers'), makeArmour('plate'), makeArmour('reaverMail'), makeHead('potHelm'), makeHead('houndHood'), makeHead('reaverHelm'),
                  makeWeapon('maul'), makeWeapon('hatchet'), makeStack('scrap', 8), makeStack('toolRoll', 1)],
     lines:{
@@ -317,11 +347,15 @@ async function openTalk(w, npc, path){
   App.overlay = 'talk';
 }
 function talkOptions(){
-  const line = Talk.npc.person.lines[Talk.line];
-  return (line.options || [{ label:'BACK.', to:'start' }]).filter(o => !o.show || o.show());
+  const person = Talk.npc.person, line = person.lines[Talk.line];
+  const options = (line.options || [{ label:'BACK.', to:'start' }]).filter(o => !o.show || o.show());
+  /* anyone who teaches gets the offer added to their first line, just above GOODBYE */
+  if (Talk.line === 'start' && person.teaches) options.splice(options.length - 1, 0, { label:'CAN YOU TEACH ME ANYTHING?', train:true });
+  return options;
 }
 function pickTalkOption(w, o){
   if (o.leave){ App.overlay = null; if (o.run) o.run(w); }
+  else if (o.train) App.overlay = 'train';
   else if (o.shop){ Object.assign(Shop, { id:Talk.npc.id, pick:null, pages:[0, 0] }); App.overlay = 'shop'; }
   else if (o.to){
     Talk.line = o.to; Talk.reply = null;
@@ -349,6 +383,46 @@ Overlays.talk = function(){
     if (why) textRight(why, x + width - 10, oy + 1, 'c3'); else if (o.cost) textRight(cost + ' COIN', x + width - 10, oy + 1, 'b3');
     if (!why && !fresh && ((hover && Input.click) || Input.keys.includes(String(n + 1)))) pickTalkOption(w, o);
   });
+};
+
+/* ---------- training ----------
+   Some townsfolk teach the skills they live by. A lesson is one raise, the same
+   size as a raise bought with skill points (+1, or +2 if tagged), paid in coin.
+   The price follows the skill-point cost, so it climbs as you improve, and a
+   teacher has nothing more to show you past TRAIN_CAP. All (guess). */
+const TRAIN_COIN = 60, TRAIN_CAP = 100, TRAIN_MINUTES = 120;
+const trainCost = (ch, id) => TRAIN_COIN * skillCost(ch.skills[id]);
+function trainBlocker(ch, id){
+  if (ch.skills[id] >= TRAIN_CAP) return 'NOTHING LEFT TO TEACH';
+  return trainCost(ch, id) > coinOf(ch) ? 'NOT ENOUGH COIN' : null;
+}
+function trainSkill(w, id){
+  const ch = w.hero;
+  if (trainBlocker(ch, id)) return false;
+  payCoin(ch, -trainCost(ch, id));
+  ch.skills[id] = Math.min(SKILL_MAX, ch.skills[id] + skillStep(ch, id));
+  w.clock += TRAIN_MINUTES;
+  playSound('levelUp');
+  return true;
+}
+Overlays.train = function(){
+  const w = world, ch = w.hero, person = Talk.npc.person, skills = person.teaches;
+  const x = 52, y = 48, width = 280, h = 62 + skills.length * 15;
+  dim(); frame(x, y, width, h, 'u1');
+  text(person.name + ' TEACHES', x + 8, y + 7, 'b3'); textRight('COIN ' + coinOf(ch), x + width - 8, y + 7, 'b3');
+  skills.forEach((id, n) => {
+    const s = SKILL_BY_ID[id], ry = y + 20 + n * 15, why = trainBlocker(ch, id), tagged = ch.tags.includes(id);
+    rect(x + 6, ry, width - 12, 13, 'u2');
+    text(s.name + (tagged ? ' *' : ''), x + 10, ry + 4, tagged ? 'b3' : 'w');
+    textRight(String(ch.skills[id]), x + 108, ry + 4, 'm3');
+    if (ch.skills[id] < TRAIN_CAP) text('+' + skillStep(ch, id) + ' FOR ' + trainCost(ch, id) + ' COIN', x + 114, ry + 4, why ? 'u3' : 'c4');
+    else text('NOTHING LEFT TO TEACH', x + 114, ry + 4, 'u3');
+    if (uiButton(x + width - 50, ry, 44, 'LEARN', { disabled:!!why, hot:!why })) trainSkill(w, id);
+  });
+  const fy = y + 24 + skills.length * 15;
+  text('A LESSON TAKES ' + (TRAIN_MINUTES / 60) + ' HOURS. THE PRICE RISES AS YOU IMPROVE.', x + 8, fy, 'c3');
+  text('A TEACHER CAN TAKE A SKILL TO ' + TRAIN_CAP + '. NO FURTHER.', x + 8, fy + 8, 'c3');
+  if (uiButton(x + width - 50, y + h - 19, 44, 'BACK')){ App.overlay = 'talk'; Talk.reply = null; }
 };
 
 /* ---------- the shop ---------- */

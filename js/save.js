@@ -42,7 +42,10 @@ function unpackWorld(data, area){
   w.log = [];
   w.enemies = data.enemies.map(e => Object.assign(newEnemy(ENEMIES[e.id], e.i, e.j), { hp:e.hp, alive:e.alive }));
   w.npcs = data.npcs.map(n => newNpc(n.id, n.i, n.j));
+  const fresh = w.containers;                      // as the map builds them today
   w.containers = data.containers;
+  /* a container added to the map after this save was made (your strongbox, say) is kept */
+  for (const c of fresh) if (!containerAt(w, c.i, c.j)) w.containers.push(c);
   for (const c of w.containers) if (c.dropped) w.statics.push({ i:c.i, j:c.j, type:OBJECT_TYPES.p, code:'p' });
   w.allies = []; w.actors = [w.hero, ...w.enemies, ...w.npcs];
   return w;

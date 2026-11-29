@@ -7,6 +7,7 @@ const MAP_N = 14;
    Ground:   . dirt   = road   f ruin floor
    Objects:  # wall   w low wall   r rubble   b barrel   o obelisk   s scrub
              c crate   L locker   p pack on the ground (all three hold loot)
+             % the strongbox in the house you can buy (home.js)
              m market stall   l witchlamp
              X exit to the world map   H where the hero arrives   h ash hound
    people (towns only) says who each other letter is: an id from PEOPLE in town.js.
@@ -152,8 +153,9 @@ lastlight:{ id:'lastlight', name:'LASTLIGHT', town:true,
 "......l.......",
 "wwwww...wwwww.",
 "w..I.K..w.....",
-"w.bb....w..c.s",
+"w.bb....w..%.s",
 ".............."],
+  loot:{ '%':{ name:'YOUR STRONGBOX', items:() => [] } },          // the house you can buy from Warden Osk (home.js)
   people:{ G:'osk', T:'tilda', B:'ashlock', I:'jory', P:'pip', K:'kestrel', M:'marrow' }}
 };
 const GROUND_TYPES = { '.':'dirt', '=':'road', 'f':'floor', 'c':'cave', 'v':'metal', 'n':'salt' };
@@ -168,6 +170,7 @@ const OBJECT_TYPES = {
   's':{ draw:drawScrub },
   'c':{ solid:true, cover:true,  draw:drawCrate, shadow:true },
   'L':{ solid:true, cover:true,  draw:drawLocker, shadow:true },
+  '%':{ solid:true, cover:true,  draw:drawStrongbox, shadow:true },      // the strongbox in your own house (home.js)
   'p':{ draw:drawBundle },
   'm':{ solid:true, cover:true,  draw:drawStall, shadow:true },
   't':{ solid:true, sight:true,  draw:drawTent },

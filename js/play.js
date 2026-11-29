@@ -47,6 +47,7 @@ Screens.play = function(dt){
 async function openContainer(w, box, path){
   if (path.length) await heroWalk(w, path);
   if (w.mode !== 'explore' || tileDist(w.hero, box) > 1 || w.busy) return;
+  if (box.code === '%'){ openStash(w, box); return; }                 // home.js
   if (box.lock){
     const why = lockBlocker(w.hero, box);
     if (why){ playSound('locked'); say(w, 'THE ' + box.name + ' IS LOCKED. ' + why + '.', 'h3'); return; }
@@ -104,6 +105,7 @@ function findHover(w, ox, oy){
 function hoverHint(w, h){
   if (!h) return null;
   if (h.type === 'talk') return h.npc.name + ', ' + h.npc.person.role + ': CLICK TO TALK';
+  if (h.type === 'loot' && h.box.code === '%') return Game.flags.home ? 'YOUR STRONGBOX: CLICK TO STORE THINGS OR SLEEP' : 'A HOUSE FOR SALE. ASK WARDEN OSK AT THE GATE';
   if (h.type === 'loot' && h.box.lock && !h.blocked) return h.box.name + ': LOCKED. ' + (lockBlocker(w.hero, h.box) || 'CLICK TO PICK THE LOCK');
   if (h.type === 'loot') return h.box.name + (h.blocked ? ': FINISH THE FIGHT FIRST' : h.box.items.length ? ': CLICK TO OPEN' : ': EMPTY');
   if (h.type === 'move' && h.exit && !h.tooFar) return w.mode === 'combat' ? 'BREAK AWAY: ' + h.path.length + ' AP, IF NO ENEMY IS NEXT TO YOU' : 'LEAVE FOR THE WORLD MAP';
@@ -164,7 +166,7 @@ function drawWorld(w, ox, oy, hover){
   for (const t of things) stamp(t.sprite(), t.x, t.y, t.flip);
 
   /* a glint over containers that still hold something */
-  for (const box of w.containers) if (box.items.length && !box.lock && (performance.now() / 350 | 0) % 3){
+  for (const box of w.containers) if (box.items.length && !box.lock && box.code !== '%' && (performance.now() / 350 | 0) % 3){
     const [x, y] = tilePos(box.i, box.j), top = oy + y - (box.code === 'L' ? 28 : box.code === 'c' ? 20 : 12);
     px(ox + x, top, 'b3'); px(ox + x - 1, top + 1, 'b3'); px(ox + x + 1, top + 1, 'b3'); px(ox + x, top + 2, 'b3'); px(ox + x, top + 1, 'w');
   }

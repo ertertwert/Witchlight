@@ -59,6 +59,11 @@ const WEAPONS = {
   scattergun:{weight:3.5, icon:'rifle', name:'SCATTERGUN',    skill:'guns',     ap:4, dmg:[12,20], type:'physical', acc:25, range:4, mag:2, ammo:'rounds', look:'rifle'},
   arcLance: {weight:4.5, icon:'lance', name:'ARC LANCE',      skill:'relic',    ap:5, dmg:[14,22], type:'burn',     acc:20, range:12, mag:6, ammo:'cells', look:'rifle'},
   kingsBlade:{weight:2, icon:'blade', name:"THE HOLLOW KING'S BLADE", skill:'melee', ap:3, dmg:[10,16], type:'burn', acc:20, range:1, crit:8, look:'knife'},
+  /* Late-game gear: dear, and only in the shops. (guess) */
+  longarm:  {weight:4.5, icon:'rifle', name:'CINDERFORD LONGARM', skill:'guns', ap:5, dmg:[16,26], type:'physical', acc:25, range:16, mag:6, ammo:'rounds', str:5, crit:5, look:'rifle'},
+  stormPistol:{weight:2, icon:'arc', name:'STORM PISTOL',   skill:'relic',    ap:3, dmg:[11,18], type:'burn',     acc:20, range:9, mag:12, ammo:'cells', look:'arc'},
+  glassSabre:{weight:1.5, icon:'blade', name:'GLASS-EDGED SABRE', skill:'melee', ap:3, dmg:[11,18], type:'physical', acc:20, range:1, crit:10, look:'knife'},
+  poleaxe:  {weight:5, icon:'maul', name:"WARDEN'S POLEAXE", skill:'melee',   ap:4, dmg:[15,24], type:'physical', acc:15, range:1, str:6, crit:5, look:'club'},
   fireFlask:{weight:0.4, icon:'flask', name:'FIRE FLASK',     skill:'throwing', ap:4, dmg:[9,16],  type:'burn',     acc:15, range:5, thrown:true, breaks:true, look:'knife'}
 };
 
@@ -73,7 +78,11 @@ const ARMOURS = {
   platedJerkin:{icon:'leathers', name:'PLATED JERKIN', physical:4, burn:2, evasion:-2, ward:0, weight:7, look:'leathers'},
   reaverMail:{icon:'plate', name:'REAVER MAIL',   physical:4, burn:1, evasion:-3, ward:0,  weight:8,  look:'plate'},
   foundryPlate:{icon:'plate', name:'FOUNDRY PLATE', physical:7, burn:4, evasion:-8, ward:0, weight:16, look:'plate'},
-  saltCloak:{icon:'coat', name:'SALT-WEAVE CLOAK', physical:1, burn:1, evasion:4, ward:5, weight:2, look:'coat'}
+  saltCloak:{icon:'coat', name:'SALT-WEAVE CLOAK', physical:1, burn:1, evasion:4, ward:5, weight:2, look:'coat'},
+  /* late-game armour, only in the shops (guess) */
+  wardenHarness:{icon:'plate', name:"WARDEN'S HARNESS", physical:6, burn:3, evasion:-3, ward:0, weight:9, look:'plate'},
+  duskweave:{icon:'coat', name:'DUSKWEAVE MANTLE', physical:3, burn:3, evasion:6, ward:15, weight:2, look:'coat'},
+  carapace: {icon:'plate', name:'RELIC CARAPACE', physical:8, burn:6, evasion:-4, ward:5, weight:12, look:'plate'}
 };
 
 /* Headgear. The rules doc has no helmet numbers yet, so most are cosmetic
@@ -88,6 +97,8 @@ const HEADS = {
   houndHood:{name:'HOUNDSKIN HOOD', physical:1, burn:1, weight:0.5, look:'hood',    icon:'hood',    about:'CINDER-TOUGH HIDE, STITCHED WITH THE EARS LEFT ON.'},
   reaverHelm:{name:'REAVER HELM',   physical:2, burn:0, weight:2.5, look:'helm',    icon:'helm',    about:'SPIKED IRON WITH SOMEONE ELSE\'S DENTS IN IT.'},
   wardedHood:{name:'WARDED HOOD',   physical:0, burn:1, ward:10, weight:0.3, look:'hood', icon:'hood', about:'GRAVE-CLOTH SEWN WITH SILVER THREAD.'},
+  watchVisor:{name:'WATCH VISOR',   physical:2, burn:1, evasion:2, weight:1.5, look:'helm', icon:'helm', about:'SHORE WATCH STEEL WITH A SMOKED-GLASS SLIT. YOU SEE THE BLOW COMING.'},
+  circlet:{name:"PILGRIM'S CIRCLET", physical:0, burn:1, ward:20, weight:0.2, look:'none', icon:'crown', about:'A BAND OF BARROW GLASS AND SILVER WIRE. THOUGHTS THAT ARE NOT YOURS SLIDE OFF IT.'},
   crown:  {name:'THE HOLLOW CROWN', physical:1, burn:2, ward:15, weight:1, look:'helm',    icon:'crown',   about:'IT HUMS AGAINST YOUR SKULL. IT WAS A KING\'S ONCE.'}
 };
 
@@ -112,7 +123,7 @@ const STACKS = {
   ledger:   {name:'CARAVAN LEDGER', weight:0.3, icon:'ledger', quest:true, about:'THE BOOK OF A CARAVAN THAT NEVER ARRIVED.'},
   toolRoll: {name:'TOOL ROLL',   weight:1,    icon:'pouch',   about:'PLIERS, FILES AND WIRE FOR TINKERING. NO USE YET.'},
   lockpicks:{name:'LOCKPICKS',   weight:0.2,  icon:'pouch',   about:'FOR LOCKS + TRAPS. NO LOCKS IN THIS RUIN YET.'},
-  coin:     {name:'COIN',        weight:0.01, icon:'coin',    about:'STAMPED SCRAP THAT PASSES FOR MONEY. SPEND IT IN TOWN.'}
+  coin:     {name:'COIN',        weight:0,    icon:'coin',    about:'STAMPED SCRAP THAT PASSES FOR MONEY. SPEND IT IN TOWN.'}
 };
 
 /* kind: 'attack' rolls to hit like a weapon. 'mind' rolls skill + 20 - Ward.
