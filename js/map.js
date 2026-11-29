@@ -171,7 +171,7 @@ const OBJECT_TYPES = {
   'p':{ draw:drawBundle },
   'm':{ solid:true, cover:true,  draw:drawStall, shadow:true },
   't':{ solid:true, sight:true,  draw:drawTent },
-  'f':{ solid:true, draw:drawFire, glow:true },
+  'f':{ solid:true, draw:drawFire, glow:true, fire:true },      // fire: crackles when you stand near (sound.js)
   'S':{ solid:true, sight:true,  draw:drawPillar },
   'd':{ solid:true, cover:true,  draw:drawConsole, shadow:true },
   'q':{ solid:true, cover:true,  draw:drawCoffin },

@@ -37,7 +37,7 @@ function craft(w, recipe){
   const ch = w.hero;
   if (craftBlocker(w, recipe)) return;
   for (const key in recipe.needs) setStack(ch, key, stackCount(ch, key) - recipe.needs[key]);
-  const item = recipe.makes();
+  const item = recipe.makes(); playSound('craft');
   takeItem(ch, item);                                     // also recalculates carried weight
   say(w, 'YOU MAKE ' + itemName(item) + '.', 'b3');
 }

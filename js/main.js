@@ -128,6 +128,9 @@ function frameLoop(now){
     if (panel && !['loot', 'options', 'levelup', 'talk', 'shop', 'saves'].includes(wasOpen)) App.overlay = wasOpen === panel ? null : panel;
     if (key.toLowerCase() === 'l' && !wasOpen && world.mode === 'explore' && !world.result && !WorldMap.event) openLevelUp();
   }
+  /* a quiet sound whenever a panel opens or closes, and the music follows where you are */
+  if (App.overlay !== wasOpen) playSound(App.overlay ? 'menuOpen' : 'menuClose');
+  updateMusic(dt);                                       // music.js
   if (View.toast && performance.now() < View.toastUntil){
     usePalette('B'); const tw = textWidth(View.toast) + 12;
     frame((SCREEN_W - tw) >> 1, 30, tw, 13, 'u1'); textCentre(View.toast, SCREEN_W / 2, 34, 'b3');

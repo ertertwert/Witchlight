@@ -109,6 +109,7 @@ function enterArea(id, arrive){
 /* Step onto stairs: move to the floor they lead to, arriving on its matching stairs. */
 function takeStairs(from, code){
   Game.clock = from.clock;
+  playSound('stairs');
   enterArea(from.area.stairs[code], code === '>' ? '<' : '>');
   say(world, (code === '>' ? 'YOU CLIMB DOWN TO ' : 'YOU CLIMB BACK UP TO ') + world.area.floor + '.', 'c4');
 }
@@ -168,7 +169,7 @@ async function travel(path){
   for (const cell of path){
     const fx = Game.pos.x, fy = Game.pos.y, terrain = terrainAt(cell.x, cell.y);
     await tween(220, k => { WorldMap.x = fx + (cell.x - fx) * k; WorldMap.y = fy + (cell.y - fy) * k; WorldMap.step = k < 1 ? 1 + (k * 4 | 0) % 2 : 0; });
-    Game.pos = { x:cell.x, y:cell.y };
+    Game.pos = { x:cell.x, y:cell.y }; playSound('step');
     Game.clock += travelMinutes(ch, terrain);
     ch.focus = Math.min(ch.maxFocus, ch.focus + ch.focusRegen);
     if (terrain.blight && d100() > ch.blightRes){ addBlight(ch, terrain.blight); say(world, 'THE BLIGHT SEEPS IN. BLIGHT ' + ch.blight + '.', 'm2'); }
@@ -210,8 +211,8 @@ function randomEncounter(asleep){
   if (!asleep && d100() <= spotChance(ch))
     showEvent(name + ' AHEAD', 'YOU SPOT ' + n + ' ' + name + ' BEFORE THEY NOTICE YOU. YOU COULD FIGHT, OR SLIP AWAY UNSEEN.', [
       { label:'FIGHT', run:() => enterEncounter(foes, false) }, { label:'SLIP AWAY' }]);
-  else showEvent('AMBUSH!', (asleep ? sound : '') + n + ' ' + name + ' COME OUT OF THE DUST BEFORE YOU CAN REACT.', [
-      { label:'FIGHT', run:() => enterEncounter(foes, true) }]);
+  else { playSound('alarm'); showEvent('AMBUSH!', (asleep ? sound : '') + n + ' ' + name + ' COME OUT OF THE DUST BEFORE YOU CAN REACT.', [
+      { label:'FIGHT', run:() => enterEncounter(foes, true) }]); }
   return true;                           // true: it came to blows (or could have)
 }
 function showEvent(title, textLine, buttons){ WorldMap.event = { title, text:textLine, buttons }; }
@@ -257,7 +258,7 @@ function makeCamp(){
     say(world, 'YOUR CAMP IS ATTACKED IN THE NIGHT. NO REST FOR YOU.', 'h3');
     return;
   }
-  Game.clock += CAMP_HOURS * 60;
+  Game.clock += CAMP_HOURS * 60; playSound('camp');
   ch.focus = ch.maxFocus; restParty(.5);
   const eased = Math.min(CAMP_BLIGHT, ch.blight);
   if (eased) addBlight(ch, -eased);            // before healing, so health can fill the room Blight gives back

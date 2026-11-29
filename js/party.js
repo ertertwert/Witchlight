@@ -134,6 +134,7 @@ async function allyTurn(w, a){
       const chance = hitChance({ skill:a.skill, acc:atk.acc, evasion:evasionOf(target), dist:tileDist(a, target), range:atk.range, cover: ranged && hasCover(w, a, target) }) || 5;
       const r = resolveAttack({ chance, dmg:atk.dmg, type:atk.type, bonus:a.damageBonus, critChance:atk.crit }, target);
       face(a, target);
+      playSound(attackSound(atk));
       await animateBlow(w, a, target, !ranged, atk.type === 'burn' ? 'm3' : 'w');
       reportBlow(w, a, target, r, 'THE ' + atk.name);
       checkEnd(w);

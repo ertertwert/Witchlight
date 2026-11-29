@@ -103,7 +103,7 @@ function saveLabel(){
 function writeSlot(slot){
   try {
     localStorage.setItem(SAVE_KEY + slot, toText({ version:SAVE_VERSION, label:saveLabel(), game:packGame() }));
-    Game.slot = slot; return true;
+    Game.slot = slot; playSound('save'); return true;
   } catch (e) { return false; }
 }
 function readSlot(slot){

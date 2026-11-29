@@ -29,6 +29,7 @@ function uiButton(x, y, w, label, opts = {}){
   const hover = !opts.disabled && pointerIn(x, y, w, 13);
   button(x, y, w, label, opts.hot || hover, opts.disabled);
   if (pointerIn(x, y, w, 13)){ Input.hint = opts.hint || Input.hint; if (hover) Input.cursor = 'pointer'; }
+  if (hover && Input.click) playSound('click');          // sound.js
   return hover && Input.click;
 }
 

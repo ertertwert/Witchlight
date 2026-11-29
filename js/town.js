@@ -29,7 +29,7 @@ const pieceCount = item => item.kind === 'stack' ? 1 : itemCount(item);        /
 const buyPrice  = (ch, item) => Math.max(1, Math.ceil(itemDef(item).value * buyRate(ch)) * pieceCount(item));
 const sellPrice = (ch, item) => Math.max(1, Math.floor(itemDef(item).value * sellRate(ch))) * pieceCount(item);
 const coinOf = ch => stackCount(ch, 'coin');
-function payCoin(ch, n){ setStack(ch, 'coin', coinOf(ch) + n); refreshCharacter(ch); }
+function payCoin(ch, n){ if (n) playSound('coin'); setStack(ch, 'coin', coinOf(ch) + n); refreshCharacter(ch); }
 
 /* A trader's shelves are made the first time you look, then kept for the whole game. */
 function shopStock(id){

@@ -116,6 +116,7 @@ function equipItem(world, item){
     if (ch.head !== HEADS.none) ch.pack.push({ kind:'head', def:ch.head });
     ch.head = item.def;
   }
+  playSound(item.kind === 'armour' ? 'armour' : 'equip');
   say(world, 'YOU ' + (item.kind === 'weapon' ? 'READY' : 'PUT ON') + ' THE ' + itemDef(item).name + '.', 'c4');
   refreshCharacter(ch);
 }
@@ -125,6 +126,7 @@ function unequipSlot(world, slot){
   if (item.kind === 'weapon'){ spend(world, smallCost(ch)); ch.weapons[slot === 'w0' ? 0 : 1] = { def:WEAPONS.fists, loaded:0, count:0 }; }
   if (item.kind === 'armour') ch.armour = ARMOURS.clothes;
   if (item.kind === 'head') ch.head = HEADS.none;
+  playSound(item.kind === 'armour' ? 'armour' : 'equip');
   ch.pack.push(item);
   refreshCharacter(ch);
 }
@@ -142,12 +144,14 @@ function dropItem(world, item){
     world.statics.push({ i:ch.i, j:ch.j, type:OBJECT_TYPES.p, code:'p' });
   }
   pile.items.push(item);
+  playSound('drop');
   say(world, 'YOU DROP THE ' + itemDef(item).name + '.', 'c4');
   refreshCharacter(ch);
 }
 function lootItem(world, container, item){
   container.items.splice(container.items.indexOf(item), 1);
   takeItem(world.hero, item);
+  playSound(item.kind === 'stack' && item.key === 'coin' ? 'coin' : 'loot');
   say(world, 'YOU TAKE THE ' + itemName(item) + '.', 'b3');
   /* an emptied dropped bundle disappears; crates and lockers stay */
   if (container.dropped && !container.items.length){
@@ -169,7 +173,7 @@ function unloadWeapon(world, inst){
   const ch = world.hero, d = inst.def;
   if (unloadBlocker(world, inst)) return;
   const n = d.ammo === 'cells' ? 1 : inst.loaded;
-  inst.loaded = 0;
+  inst.loaded = 0; playSound('reload');
   takeItem(ch, makeStack(d.ammo, n));
   say(world, 'YOU UNLOAD THE ' + d.name + ': +' + n + ' ' + STACKS[d.ammo].name + '.', 'c4');
 }

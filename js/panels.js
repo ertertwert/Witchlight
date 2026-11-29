@@ -85,6 +85,13 @@ function smallButton(x, y, label, disabled){
   if (hover) Input.cursor = 'pointer';
   return hover && Input.click;
 }
+const Options = { sure:false };       // has EXIT TO TITLE been clicked once?
+/* Back to the title screen. The game in progress is dropped: load a save to return to it. */
+function exitToTitle(){
+  tweens.length = 0;                   // stop anything still animating
+  Options.sure = false; Title.saves = null;
+  App.overlay = null; App.screen = 'title';
+}
 const LevelUp = { base:{}, spent:{} };
 /* Opens whatever a level has left to choose: skill points first, then a perk. */
 function openLevelUp(){
@@ -151,26 +158,38 @@ const Overlays = {
     if (uiButton(280, 181, 44, 'LATER')) App.overlay = null;
   },
   options(){
+    const playing = App.screen === 'play' || App.screen === 'worldmap';
     dim(); frame(72, 6, 240, 200, 'u1');
     text('OPTIONS', 82, 13, 'b3'); textRight('ESC', 302, 13, 'c3');
-    const onOff = (label, y, value, set) => {
-      text(label, 82, y + 4, 'w');
-      [['OFF',false],['ON',true]].forEach(([name, v], n) => { if (uiButton(150 + n*50, y, 46, name, { hot: value === v })) set(v); });
+    /* one row per option. Pointing at a row explains it at the bottom of the panel. */
+    let about = 'F TOGGLES FULLSCREEN AND V CHANGES THE SCREEN SIZE AT ANY TIME. CTRL+S QUICK SAVES.';
+    const row = (label, y, choices, value, set, help) => {
+      if (pointerIn(76, y - 2, 232, 15)){ rect(76, y - 2, 232, 15, 'u2'); about = help; }
+      text(label, 82, y + 3, 'w');
+      const w = choices.length === 2 ? 46 : choices.length === 3 ? 46 : 35;
+      choices.forEach(([name, v], n) => { if (uiButton(150 + n * (w + (choices.length === 4 ? 2 : 4)), y, w, name, { hot: value === v })) set(v); });
     };
-    text('LIGHT', 82, 28, 'w');
-    [['AUTO','auto'],['DAY','day'],['NIGHT','night']].forEach(([label, v], n) => {
-      if (uiButton(150 + n*50, 24, 46, label, { hot: Settings.light === v })){ Settings.light = v; saveSettings(); }
-    });
-    wrap('AUTO FOLLOWS THE GAME CLOCK: DAY COLOURS UNTIL 19:00, THEN WITCHLIGHT.', 54).forEach((l, n) => text(l, 82, 40 + n*7, 'c3'));
-    onOff('SPELL BLIGHT', 58, Settings.spellBlight, v => { Settings.spellBlight = v; saveSettings(); });
-    wrap('HARDER. EVERY SPELL LEAVES BLIGHT IN THE CASTER, AND EACH ' + BLIGHT_PER_HP + ' BLIGHT COSTS 1 MAX HEALTH.', 54).forEach((l, n) => text(l, 82, 74 + n*7, 'c3'));
-    onOff('PERMADEATH', 92, Settings.permadeath, v => { Settings.permadeath = v; saveSettings(); });
-    text('HARDER. DYING ERASES THE SAVE SLOT YOU ARE PLAYING.', 82, 108, 'c3');
-    onOff('FULLSCREEN', 120, isFullscreen(), v => setFullscreen(v));       // main.js
-    text('SCREEN SIZE', 82, 140, 'w');
-    if (uiButton(150, 136, 146, sizeLabel())) nextSize();
-    wrap('F TOGGLES FULLSCREEN AND V CHANGES THE SIZE AT ANY TIME. WHOLE-NUMBER SIZES KEEP THE PIXELS CRISP.', 54).forEach((l, n) => text(l, 82, 153 + n*7, 'c3'));
-    if (uiButton(82, 186, 80, 'SAVE / LOAD', { hint:'SAVED GAMES. CTRL+S QUICK SAVES.' })) openSaves();       // save.js
-    if (uiButton(260, 186, 44, 'CLOSE')) App.overlay = null;
+    const offOn = [['OFF', false], ['ON', true]], loud = [['OFF', 0], ['LOW', .33], ['MID', .66], ['HIGH', 1]];
+    row('LIGHT', 24, [['AUTO','auto'],['DAY','day'],['NIGHT','night']], Settings.light, v => { Settings.light = v; saveSettings(); },
+      'AUTO FOLLOWS THE GAME CLOCK: DAY COLOURS UNTIL 19:00, THEN WITCHLIGHT.');
+    row('SPELL BLIGHT', 41, offOn, Settings.spellBlight, v => { Settings.spellBlight = v; saveSettings(); },
+      'HARDER. EVERY SPELL LEAVES BLIGHT IN THE CASTER, AND EACH ' + BLIGHT_PER_HP + ' BLIGHT COSTS 1 MAX HEALTH.');
+    row('PERMADEATH', 58, offOn, Settings.permadeath, v => { Settings.permadeath = v; saveSettings(); },
+      'HARDER. DYING ERASES THE SAVE SLOT YOU ARE PLAYING.');
+    row('FULLSCREEN', 75, offOn, isFullscreen(), v => setFullscreen(v), 'FILL THE WHOLE SCREEN. F TOGGLES IT AT ANY TIME. HOLD ESC TO LEAVE.');       // main.js
+    if (pointerIn(76, 90, 232, 15)){ rect(76, 90, 232, 15, 'u2'); about = 'V CHANGES THE SIZE AT ANY TIME. WHOLE-NUMBER SIZES KEEP THE PIXELS CRISP.'; }
+    text('SCREEN SIZE', 82, 95, 'w');
+    if (uiButton(150, 92, 146, sizeLabel())) nextSize();
+    row('SOUND', 109, loud, Settings.sound, v => { Settings.sound = v; saveSettings(); playSound('hit'); }, 'HOW LOUD THE SOUND EFFECTS ARE.');
+    row('MUSIC', 126, loud, Settings.music, v => { Settings.music = v; saveSettings(); },
+      'HOW LOUD THE MUSIC IS. MUSIC PLAYS FROM YOUR OWN MP3 FILES IN THE MUSIC FOLDER: SEE THE NOTES AT THE TOP OF MUSIC.JS.');
+    rect(82, 146, 220, 1, 'u3');
+    wrap(about, 54).slice(0, 3).forEach((l, n) => text(l, 82, 152 + n * 7, 'c3'));
+    if (uiButton(82, 186, 62, 'SAVE / LOAD', { hint:'SAVED GAMES. CTRL+S QUICK SAVES.' })) openSaves();       // save.js
+    /* leaving throws away anything not saved, so the button asks twice */
+    if (playing && uiButton(148, 186, 76, Options.sure ? 'SURE? NOT SAVED' : 'EXIT TO TITLE', { hot: Options.sure })){
+      if (Options.sure) exitToTitle(); else Options.sure = true;
+    } else if (Input.click) Options.sure = false;
+    if (uiButton(260, 186, 44, 'CLOSE')){ App.overlay = null; Options.sure = false; }
   }
 };

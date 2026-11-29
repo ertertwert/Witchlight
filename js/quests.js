@@ -87,6 +87,7 @@ function startQuest(id){
   if (Game.quests[id]) return;
   Game.quests[id] = { done:false, count:0 };
   if (QUESTS[id].start) QUESTS[id].start();
+  playSound('quest');
   say(world, 'NEW QUEST: ' + QUESTS[id].name + '. (J OPENS YOUR JOURNAL)', 'm2');
 }
 /* Something happened in the world; let every open quest hear about it. */
@@ -102,7 +103,7 @@ function completeQuest(id, extraCoin = 0){
   const quest = QUESTS[id], ch = Game.hero, r = quest.reward, got = [];
   if (!questReady(id)) return '';
   for (const key in quest.take || {}) setStack(ch, key, stackCount(ch, key) - quest.take[key]);
-  Game.quests[id].done = true;
+  Game.quests[id].done = true; playSound('quest');
   const coin = (r.coin || 0) + extraCoin;
   if (coin){ setStack(ch, 'coin', stackCount(ch, 'coin') + coin); got.push('+' + coin + ' COIN'); }
   for (const item of r.items ? r.items() : []){ takeItem(ch, item); got.push(itemName(item)); }

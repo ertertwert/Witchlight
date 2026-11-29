@@ -10,6 +10,7 @@ Screens.play = function(dt){
   for (const a of w.actors) a.shake = Math.max(0, a.shake - dt);
   for (const f of w.floaters) f.age += dt;
   w.floaters = w.floaters.filter(f => f.age < 900);
+  if (w.mode !== 'over') fireCrackle(w, dt);            // sound.js
 
   /* The camera glides to whoever is acting. (ox, oy) is where the map's top corner lands on screen. */
   const focus = w.mode === 'combat' && w.turn ? w.turn : hero;
@@ -48,9 +49,10 @@ async function openContainer(w, box, path){
   if (w.mode !== 'explore' || tileDist(w.hero, box) > 1 || w.busy) return;
   if (box.lock){
     const why = lockBlocker(w.hero, box);
-    if (why){ say(w, 'THE ' + box.name + ' IS LOCKED. ' + why + '.', 'h3'); return; }
-    box.lock = 0; say(w, 'YOU PICK THE LOCK ON THE ' + box.name + '.', 'b3');
+    if (why){ playSound('locked'); say(w, 'THE ' + box.name + ' IS LOCKED. ' + why + '.', 'h3'); return; }
+    box.lock = 0; playSound('lockpick'); say(w, 'YOU PICK THE LOCK ON THE ' + box.name + '.', 'b3');
   }
+  playSound('open');
   Loot.container = box; App.overlay = 'loot';
 }
 /* A locked container needs lockpicks and enough Locks + Traps. Returns what is missing, or null. */

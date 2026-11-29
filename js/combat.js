@@ -63,6 +63,7 @@ function face(actor, target){
 const WALK_MS = 280;             // time to walk one tile
 async function stepTo(actor, t){
   face(actor, t);
+  if (actor.kind === 'hero') playSound('step');
   const fi = actor.i, fj = actor.j;
   actor.i = t.i; actor.j = t.j;                       // claim the tile at once
   /* One tile is one full step: first one leg, then the other. */
@@ -131,6 +132,7 @@ async function startCombat(world, everyone){
   const luck = a => a.kind === 'hero' ? a.stats.LCK : a.def.LCK;
   fighters.sort((a, b) => b.init - a.init || luck(b) - luck(a) || (a.kind === 'hero' ? -1 : 1));
   world.order = fighters; world.turnIndex = -1;
+  playSound(pack.every(e => e.def.hound) ? 'growl' : 'alarm');
   say(world, (pack.every(e => e.def.hound) ? 'THE HOUNDS HAVE YOUR SCENT.' : 'YOU HAVE BEEN SEEN.') + ' INITIATIVE: ' + fighters.map(a => (a.kind === 'hero' ? 'YOU' : a.kind === 'ally' ? a.name.split(' ')[0] : a.name.split(' ').pop()) + ' ' + a.init).join(', ') + '.', 'h3');
   await wait(500);
   await nextTurn(world);
@@ -207,6 +209,7 @@ async function animateBlow(world, attacker, target, melee, colour){
 function hurt(world, target, amount){
   target.hp = Math.max(0, target.hp - amount);
   target.shake = 220;
+  hurtSound(target, target.hp <= 0);              // sound.js
   if (target.hp > 0) return;
   target.alive = false;
   if (target.kind === 'enemy'){
@@ -223,6 +226,7 @@ function reportBlow(world, attacker, target, r, verb){
   const called = a => a.kind === 'hero' ? 'YOU' : a.kind === 'ally' ? a.name : 'THE ' + a.name;
   const who = called(attacker), whom = called(target);
   const odds = ' (ROLLED ' + r.roll + ', NEEDED ' + r.chance + ')';
+  if (r.dodged) playSound('dodge'); else if (!r.hit) playSound('miss'); else if (r.crit) playSound('crit');
   if (r.dodged){ say(world, (target.kind === 'hero' ? 'YOU TWIST' : whom + ' TWISTS') + ' ASIDE. LUCKY DODGE!', 'm2'); floater(world, target, 'DODGE', 'm3'); }
   else if (!r.hit){ say(world, who + (you ? ' MISS' : ' MISSES') + ' WITH ' + verb + '.' + odds, 'c3'); floater(world, target, 'MISS', 'c4'); }
   else {
@@ -262,6 +266,7 @@ async function heroAttack(world, target){
   const bonus = o.melee ? hero.meleeBonus : d.thrown ? Math.floor(hero.meleeBonus / 2) : 0;
   const r = resolveAttack({ chance:o.chance, dmg:d.dmg, type:d.type, bonus,
     critChance: hero.crit + (d.crit || 0) + (world.aim ? (o.steady ? 20 : 10) : 0) }, target);
+  playSound(attackSound(d));
   await animateBlow(world, hero, target, o.melee, d.type === 'burn' ? 'm3' : 'w');
   reportBlow(world, hero, target, r, 'THE ' + d.name);
   checkEnd(world);
@@ -299,13 +304,16 @@ async function heroCast(world, spell, target){
   if (spell.kind === 'heal'){
     const amount = roll(spell.heal[0], spell.heal[1]) + Math.floor(hero.skills.mending / 10) + (hasPerk(hero, 'fieldMedic') ? 4 : 0);
     const before = hero.hp; hero.hp = Math.min(hero.maxHp, hero.hp + amount);
+    playSound('heal');
     say(world, 'YOU CAST ' + spell.name + ': +' + (hero.hp - before) + ' HEALTH.', 'm2'); floater(world, hero, '+' + (hero.hp - before), 'm3');
     await wait(200);
   } else if (spell.kind === 'attack'){
     const r = resolveAttack({ chance:o.chance, dmg:spell.dmg, type:spell.type, bonus:0, critChance:hero.crit }, target);
+    playSound('flame');
     await animateBlow(world, hero, target, false, 'm3');
     reportBlow(world, hero, target, r, spell.name);
   } else {
+    playSound('dread');
     await animateBlow(world, hero, target, false, 'm2');
     const rolled = d100();
     if (rolled <= o.chance){
@@ -355,11 +363,13 @@ function heroReload(world){
   if (world.busy || !canReload(hero) || !spend(world, smallCost(world.hero))) return;
   if (w.def.ammo === 'cells'){ hero.ammo.cells--; w.loaded = w.def.mag; }        // a cell refills the whole weapon
   else { const n = Math.min(w.def.mag - w.loaded, hero.ammo.rounds); hero.ammo.rounds -= n; w.loaded += n; }
+  playSound('reload');
   say(world, 'YOU RELOAD THE ' + w.def.name + '.', 'c4');
 }
 function heroSwap(world){
   if (world.busy || !spend(world, smallCost(world.hero))) return;
   const hero = world.hero; hero.active = 1 - hero.active;
+  playSound('equip');
   say(world, 'YOU READY ' + (hero.weapons[hero.active].def.look === 'none' ? 'YOUR ' : 'THE ') + hero.weapons[hero.active].def.name + '.', 'c4');
 }
 const HIDE_CHANCE = 30;           // (guess) % of kills that leave a usable hide, plus half your Survival
@@ -379,6 +389,7 @@ function heroUse(world, key){
   const hero = world.hero, use = STACKS[key].use;
   if (useBlocker(world, key) || !spend(world, smallCost(hero))) return;
   setStack(hero, key, stackCount(hero, key) - 1);
+  playSound('use');
   if (use.heal){
     const before = hero.hp;
     hero.hp = Math.min(hero.maxHp, hero.hp + roll(use.heal[0], use.heal[1]) + Math.floor(hero.skills.medicine / 15) + (hasPerk(hero, 'fieldMedic') ? 4 : 0));
@@ -410,6 +421,7 @@ async function enemyTurn(world, e){
       const chance = hitChance({ skill:atk.skill, acc:atk.acc, evasion:evasionOf(target), dist:tileDist(e, target), range:atk.range, cover: ranged && hasCover(world, e, target) }) || 5;
       const r = resolveAttack({ chance, dmg:atk.dmg, type:atk.type, bonus:0, critChance:atk.crit }, target);
       face(e, target);
+      playSound(attackSound(atk));
       await animateBlow(world, e, target, !ranged, atk.type === 'burn' ? 'm3' : 'w');
       reportBlow(world, e, target, r, 'ITS ' + atk.name);
       if (r.hit && atk.blight && target.kind === 'hero' && target.alive && d100() > target.blightRes){

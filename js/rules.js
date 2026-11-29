@@ -122,6 +122,7 @@ function takePerk(ch, perk){
 }
 /* Blight, from blighted ground or (in hard mode) your own spells. Each 3 costs 1 max health. */
 function addBlight(ch, amount){
+  if (amount > 0) playSound('blight');
   ch.blight = Math.max(0, ch.blight + amount);          // a negative amount eases it
   ch.maxHp = Math.max(1, ch.baseMaxHp - Math.floor(ch.blight / BLIGHT_PER_HP));
   ch.hp = Math.min(ch.hp, ch.maxHp);
@@ -140,6 +141,7 @@ function grantXp(ch, amount){
     ch.pointsToSpend += ch.skillPoints;
     if (ch.level % 3 === 0) ch.perksToPick++;            // a perk at levels 3, 6, 9 ...
   }
+  if (gained) playSound('levelUp');
   if (gained) for (const a of livingParty()) scaleAlly(a, ch.level);       // party.js: companions grow with you
   return gained;
 }
