@@ -55,7 +55,7 @@ function carriedWeight(ch){
 /* Recalculate everything worn gear and carried weight affect. Call after any change. */
 function refreshCharacter(ch){
   const d = derive(ch.stats, ch.armour), perk = perkMods(ch);
-  ch.evasion = d.evasion + (ch.head.evasion || 0);
+  ch.evasion = d.evasion + (ch.head.evasion || 0) + perk.evasion;
   ch.ward = d.ward + (ch.head.ward || 0);
   ch.protection = { physical: ch.armour.physical + (ch.head.physical || 0) + perk.physical, burn: ch.armour.burn + (ch.head.burn || 0) + perk.burn };
   ch.crit = d.crit + perk.crit; ch.luckyDodge = d.luckyDodge + perk.luckyDodge;

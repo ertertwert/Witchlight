@@ -113,10 +113,14 @@ function xpForLevel(level){ return Math.round(50 * level * (level - 1) * (Game.h
 const hasPerk = (ch, id) => ch.perks.includes(id);
 /* All the numbers the hero's perks add, summed. */
 function perkMods(ch){
-  const sum = { physical:0, burn:0, ap:0, meleeBonus:0, maxFocus:0, focusRegen:0, crit:0, luckyDodge:0, carry:0, blightRes:0 };
+  const sum = { physical:0, burn:0, ap:0, meleeBonus:0, maxFocus:0, focusRegen:0, crit:0, luckyDodge:0, carry:0, blightRes:0, evasion:0 };
   for (const id of ch.perks) for (const [k, v] of Object.entries(PERK_BY_ID[id].mods || {})) sum[k] += v;
   return sum;
 }
+/* Master perks (level:15 in PERKS) stay out of the list until the hero is that level. One you already own always shows. */
+const perksOffered = ch => PERKS.filter(p => !p.level || ch.level >= p.level || hasPerk(ch, p.id));
+/* What a spell costs this hero in Focus. */
+const focusCost = (ch, spell) => Math.max(1, spell.focus - (hasPerk(ch, 'deepFlame') ? 2 : 0));
 function perkNeedText(perk){
   if (!perk.need) return 'NO REQUIREMENT';
   if (perk.need.stat) return STATS[perk.need.stat].name + ' ' + perk.need.value;
@@ -128,7 +132,7 @@ function meetsPerk(ch, perk){
   return perk.need.skills.some(id => ch.skills[id] >= perk.need.value);
 }
 function takePerk(ch, perk){
-  if (!ch.perksToPick || hasPerk(ch, perk.id) || !meetsPerk(ch, perk)) return false;
+  if (!ch.perksToPick || hasPerk(ch, perk.id) || !meetsPerk(ch, perk) || (perk.level || 0) > ch.level) return false;
   ch.perks.push(perk.id); ch.perksToPick--;
   if (perk.hp){ ch.baseMaxHp += perk.hp; ch.maxHp += perk.hp; ch.hp += perk.hp; }
   refreshCharacter(ch);
@@ -144,6 +148,7 @@ function addBlight(ch, amount){
 }
 
 const LEVEL_CAP = 20;             // (guess)
+const MASTER_LEVEL = 15;          // (guess) the level at which master perks appear. Keep the same as level: in PERKS (data.js)
 /* Add XP and apply any levels it earns. Each level gives health (2 + END / 2)
    and skill points (5 + INT) to spend. Returns how many levels were gained.
    Every third level also gives a perk to choose. */
@@ -154,7 +159,7 @@ function grantXp(ch, amount){
     ch.level++; gained++;
     ch.baseMaxHp += ch.hpPerLevel; ch.maxHp += ch.hpPerLevel; ch.hp += ch.hpPerLevel;
     ch.pointsToSpend += ch.skillPoints;
-    if (ch.level % 3 === 0) ch.perksToPick++;            // a perk at levels 3, 6, 9 ...
+    if (ch.level % 3 === 0 || ch.level === LEVEL_CAP) ch.perksToPick++;            // a perk at levels 3, 6, 9 ... and a last one at the cap
   }
   if (gained) playSound('levelUp');
   if (gained) for (const a of livingParty()) scaleAlly(a, ch.level);       // party.js: companions grow with you

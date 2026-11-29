@@ -61,7 +61,8 @@ function drawSheetBody(ch, x, y){
   /* perks, or the first few things in the pack when there are none yet */
   if (ch.perks.length){
     text('PERKS', x3, yy, 'b3'); yy += 9;
-    for (const id of ch.perks){ const p = PERK_BY_ID[id]; row(x3, yy, 86, p.name + ': ' + p.about); text(p.name, x3, yy, 'c4'); yy += 8; }
+    const step = yy + ch.perks.length * 8 > 180 ? 6 : 8;                 // a long list of perks closes up so it still fits
+    for (const id of ch.perks){ const p = PERK_BY_ID[id]; row(x3, yy, 86, p.name + ': ' + p.about); text(p.name, x3, yy, p.level ? 'm2' : 'c4'); yy += step; }
   } else {
     const carried = packItems(ch).map(itemName);
     section('IN THE PACK', !carried.length ? ['NOTHING'] : carried.length > 3 ? [...carried.slice(0, 2), '+' + (carried.length - 2) + ' MORE (I)'] : carried, 'c4');
@@ -139,23 +140,24 @@ const Overlays = {
   /* Choosing a perk at every third level. */
   perk(){
     const ch = world.hero;
-    dim(); frame(52, 8, 280, 190, 'u1');
-    text('CHOOSE A PERK', 60, 14, 'b3'); textRight('LEVEL ' + ch.level, 324, 14, 'c3');
+    const list = perksOffered(ch), step = list.length > 12 ? 8 : 11;       // rules.js: master perks join the list at level 15, and the rows close up to fit
+    dim(); frame(52, 4, 280, 208, 'u1');
+    text('CHOOSE A PERK', 60, 10, 'b3'); textRight('LEVEL ' + ch.level, 324, 10, 'c3');
     let shown = LevelUp.perk;
-    PERKS.forEach((p, n) => {
-      const y = 25 + n*11, owned = hasPerk(ch, p.id), ok = !owned && meetsPerk(ch, p), picked = LevelUp.perk === p, hover = pointerIn(56, y - 2, 272, 11);
-      if (picked || hover) rect(56, y - 2, 272, 11, picked ? 'u3' : 'u2');
-      if (picked) rect(56, y - 2, 2, 11, 'm2');
-      text(p.name, 62, y + 1, owned ? 'u3' : ok ? (picked ? 'm3' : 'b3') : 'c3');
-      textRight(owned ? 'ALREADY YOURS' : perkNeedText(p), 322, y + 1, owned ? 'u3' : ok ? 'c4' : 'h3');
+    list.forEach((p, n) => {
+      const y = 22 + n*step, owned = hasPerk(ch, p.id), ok = !owned && meetsPerk(ch, p), picked = LevelUp.perk === p, hover = pointerIn(56, y - 2, 272, step);
+      if (picked || hover) rect(56, y - 2, 272, step, picked ? 'u3' : 'u2');
+      if (picked) rect(56, y - 2, 2, step, 'm2');
+      text(p.name + (p.level ? ' *' : ''), 62, y + (step > 8 ? 1 : 0), owned ? 'u3' : ok ? (picked ? 'm3' : p.level ? 'm2' : 'b3') : 'c3');
+      textRight(owned ? 'ALREADY YOURS' : perkNeedText(p), 322, y + (step > 8 ? 1 : 0), owned ? 'u3' : ok ? 'c4' : 'h3');
       if (hover){ shown = p; if (ok){ Input.cursor = 'pointer'; if (Input.click) LevelUp.perk = p; } }
     });
-    wrap(shown ? shown.name + ': ' + shown.about : 'PICK ONE PERK. RED REQUIREMENTS ARE NOT MET YET.', 66).slice(0, 2).forEach((l, n) => text(l, 60, 160 + n*7, shown ? 'w' : 'c3'));
-    if (uiButton(60, 181, 60, 'TAKE PERK', { disabled: !LevelUp.perk, hot: !!LevelUp.perk })){
+    wrap(shown ? shown.name + ': ' + shown.about : ch.level >= MASTER_LEVEL ? 'PICK ONE PERK. THOSE MARKED * ARE MASTER PERKS. RED REQUIREMENTS ARE NOT MET YET.' : 'PICK ONE PERK. RED REQUIREMENTS ARE NOT MET YET.', 66).slice(0, 2).forEach((l, n) => text(l, 60, 172 + n*7, shown ? 'w' : 'c3'));
+    if (uiButton(60, 193, 60, 'TAKE PERK', { disabled: !LevelUp.perk, hot: !!LevelUp.perk })){
       takePerk(ch, LevelUp.perk); say(world, 'NEW PERK: ' + LevelUp.perk.name + '.', 'm2');
       LevelUp.perk = null; if (!ch.perksToPick) App.overlay = null;
     }
-    if (uiButton(280, 181, 44, 'LATER')) App.overlay = null;
+    if (uiButton(280, 193, 44, 'LATER')) App.overlay = null;
   },
   options(){
     const playing = App.screen === 'play' || App.screen === 'worldmap';

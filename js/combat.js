@@ -119,7 +119,7 @@ function enemyNotices(world){ return world.enemies.some(e => e.alive && notices(
 
 /* ---------- turn order ---------- */
 async function startCombat(world, everyone){
-  world.mode = 'combat'; world.round = 1; world.casting = null;
+  world.mode = 'combat'; world.round = 1; world.casting = null; world.windUsed = false;
   /* Only hounds that have noticed you, and any packmates close to them, join.
      Others elsewhere on the map stay where they are for a later fight. */
   const alert = world.enemies.filter(e => e.alive && (everyone || notices(world, e)));
@@ -212,6 +212,8 @@ async function animateBlow(world, attacker, target, melee, colour){
 function hurt(world, target, amount){
   target.hp = Math.max(0, target.hp - amount);
   target.shake = 220;
+  if (target.hp <= 0 && target.kind === 'hero' && hasPerk(target, 'secondWind') && world.mode === 'combat' && !world.windUsed){      // master perk: once a fight
+    world.windUsed = true; target.hp = 1; say(world, 'SECOND WIND! YOU SHOULD BE DEAD. YOU ARE NOT.', 'm2'); floater(world, target, 'SECOND WIND', 'm3'); }
   hurtSound(target, target.hp <= 0);              // sound.js
   if (target.hp > 0) return;
   target.alive = false;
@@ -269,10 +271,11 @@ async function heroAttack(world, target){
   if (d.thrown){ w.count--; if (!d.breaks) hero.thrown = (hero.thrown || 0) + 1; }      // knives are picked up afterwards, flasks are gone
   const bonus = o.melee ? hero.meleeBonus : d.thrown ? Math.floor(hero.meleeBonus / 2) : 0;
   const r = resolveAttack({ chance:o.chance, dmg:d.dmg, type:d.type, bonus,
-    critChance: hero.crit + (d.crit || 0) + (world.aim ? (o.steady ? 20 : 10) : 0) }, target);
+    critChance: hero.crit + (d.crit || 0) + (world.aim ? (o.steady ? 20 : 10) : 0) + (!o.melee && hasPerk(hero, 'deadeye') ? 10 : 0) }, target);
   playSound(attackSound(d));
   await animateBlow(world, hero, target, o.melee, d.type === 'burn' ? 'm3' : 'w');
   reportBlow(world, hero, target, r, 'THE ' + d.name);
+  if (o.melee && !target.alive && hasPerk(hero, 'executioner')){ hero.ap = Math.min(hero.maxAp, hero.ap + 2); say(world, 'EXECUTIONER: 2 ACTION POINTS BACK.', 'm2'); }
   checkEnd(world);
   world.busy = false;
 }
@@ -281,7 +284,7 @@ async function heroAttack(world, target){
 function spellOptions(world, spell, target){
   const hero = world.hero, skill = hero.skills[spell.school];
   let why = null, chance = 100, cover = false;
-  if (hero.focus < spell.focus) why = 'NOT ENOUGH FOCUS';
+  if (hero.focus < focusCost(hero, spell)) why = 'NOT ENOUGH FOCUS';
   else if (world.mode === 'combat' && hero.ap < spell.ap) why = 'NOT ENOUGH AP';     // AP only matters in a fight
   if (spell.kind !== 'heal' && target){
     const dist = tileDist(hero, target);
@@ -304,7 +307,7 @@ async function heroCast(world, spell, target){
   world.busy = true;
   const hero = world.hero;
   if (world.mode === 'combat') hero.ap -= spell.ap;
-  hero.focus -= spell.focus;
+  hero.focus -= focusCost(hero, spell);
   if (spell.kind === 'heal'){
     const amount = roll(spell.heal[0], spell.heal[1]) + Math.floor(hero.skills.mending / 10) + (hasPerk(hero, 'fieldMedic') ? 4 : 0);
     const before = hero.hp; hero.hp = Math.min(hero.maxHp, hero.hp + amount);

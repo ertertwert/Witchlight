@@ -180,7 +180,15 @@ const PERKS = [
   {id:'packMule',      name:'PACK MULE',       need:{stat:'STR', value:6},                mods:{carry:15}, about:'+15 KG CARRY WEIGHT.'},
   {id:'wayfarer',      name:'WAYFARER',        need:{skills:['survival'], value:50},      about:'TRAVEL A QUARTER FASTER ON THE WORLD MAP, WITH HALF AS MANY RANDOM ENCOUNTERS.'},
   {id:'blightHardened',name:'BLIGHT-HARDENED', need:{stat:'END', value:5},                mods:{blightRes:30}, about:'+30% BLIGHT RESISTANCE.'},
-  {id:'fieldMedic',    name:'FIELD MEDIC',     need:{skills:['medicine','mending'], value:50}, about:'BANDAGES AND KNIT FLESH HEAL 4 MORE.'}
+  {id:'fieldMedic',    name:'FIELD MEDIC',     need:{skills:['medicine','mending'], value:50}, about:'BANDAGES AND KNIT FLESH HEAL 4 MORE.'},
+  /* Master perks. level: the perk is not even listed until the hero reaches that level (MASTER_LEVEL in rules.js).
+     They ask a lot and give a lot. All (guess). */
+  {id:'secondWind',    name:'SECOND WIND',     level:15, need:null,                               about:'ONCE IN EVERY FIGHT, A BLOW THAT WOULD KILL YOU LEAVES YOU STANDING ON 1 HEALTH INSTEAD.'},
+  {id:'unbreakable',   name:'UNBREAKABLE',     level:15, need:{stat:'END', value:7},              hp:20, mods:{physical:2, burn:2}, about:'+20 MAX HEALTH, +2 PHYSICAL AND +2 BURN ARMOUR.'},
+  {id:'deadeye',       name:'DEADEYE',         level:15, need:{skills:['guns','relic','throwing'], value:90}, about:'+10% CRITICAL CHANCE WITH GUNS, RELIC WEAPONS AND THROWN WEAPONS.'},
+  {id:'executioner',   name:'EXECUTIONER',     level:15, need:{skills:['melee'], value:90},       about:'KILLING AN ENEMY WITH A MELEE BLOW GIVES YOU 2 ACTION POINTS BACK.'},
+  {id:'ghostStep',     name:'GHOST STEP',      level:15, need:{stat:'AGI', value:7},              mods:{evasion:8, luckyDodge:5}, about:'+8 EVASION AND +5% LUCKY DODGE.'},
+  {id:'deepFlame',     name:'DEEP FLAME',      level:15, need:{skills:['kindling','mending','whisper'], value:90}, mods:{maxFocus:10}, about:'EVERY SPELL COSTS 2 LESS FOCUS, AND +10 MAX FOCUS.'}
 ];
 const PERK_BY_ID = Object.fromEntries(PERKS.map(p => [p.id, p]));
 

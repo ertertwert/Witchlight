@@ -295,7 +295,7 @@ function drawSpellMenu(w){
     const ry = y + 12 + n * 13, why = spellBlocker(w, spell), hover = pointerIn(x + 2, ry, width - 4, 13);
     if (hover){ rect(x + 2, ry, width - 4, 13, 'u3'); Input.hint = spell.about; Input.cursor = 'pointer'; }
     text((n + 1) + ' ' + spell.name, x + 6, ry + 4, why ? 'c3' : hover ? 'm3' : 'm2');
-    const cost = (combat ? spell.ap + ' AP' : 'NO AP') + ', ' + spell.focus + ' FOCUS';
+    const cost = (combat ? spell.ap + ' AP' : 'NO AP') + ', ' + focusCost(hero, spell) + ' FOCUS';
     textRight(why || cost, x + width - 6, ry + 4, why ? 'h3' : 'w');
     if (hover && Input.click) chooseSpell(w, n);
   });
