@@ -112,6 +112,8 @@ function frameLoop(now){
   Screens[App.screen](dt);
   if (App.overlay){
     Input.blocked = false; Input.click = click;
+    /* the click that opened a panel this frame must not also press a button inside it */
+    if (App.overlay !== wasOpen) Input.click = Input.doubleClick = Input.rightClick = false;
     if (Input.keys.includes('Escape')) App.overlay = null; else Overlays[App.overlay]();
   } else if (Input.keys.includes('Escape')){
     if (aiming){ world.casting = null; world.spellMenu = false; } else App.overlay = 'options';
