@@ -65,10 +65,15 @@ const MUSIC_PLACES = {
   lastlight:['lastlight', 'town'], cinderford:['cinderford', 'town'], saltmouth:['saltmouth', 'town'], hermit:['thistle', 'town'],
   cave:['weepingcave', 'cave'], archive:['quietarchive', 'dungeon'], crypt:['ashencrypt', 'dungeon'],
   foundry1:['sunkenfoundry', 'dungeon'], foundry2:['sunkenfoundry', 'dungeon'], foundry3:['sunkenfoundry', 'dungeon'],
-  kingbarrow1:['kingsbarrow', 'dungeon'], kingbarrow2:['kingsbarrow', 'dungeon'], kingbarrow3:['kingsbarrow', 'dungeon']
+  kingbarrow1:['kingsbarrow', 'dungeon'], kingbarrow2:['kingsbarrow', 'dungeon'], kingbarrow3:['kingsbarrow', 'dungeon'],
+  /* beyond the Reach (far.js) */
+  wayrest:['wayrest', 'town'], green:['stillgreen', 'town'], crater:['skyfallcrater', 'wilds'],
+  warren1:['ashmawwarren', 'cave'], warren2:['ashmawwarren', 'cave'],
+  obs1:['observatory', 'dungeon'], obs2:['observatory', 'dungeon'], obs3:['observatory', 'dungeon'],
+  choir1:['glasschoir', 'dungeon'], choir2:['glasschoir', 'dungeon'], choir3:['glasschoir', 'dungeon']
 };
 /* world map places where something simply happens: location id (from LOCATIONS) to file name */
-const MUSIC_SITES = { lamps:'hanginglamps', stone:'listeningstone', bell:'drownedbell', giant:'rustedgiant' };
+const MUSIC_SITES = { lamps:'hanginglamps', stone:'listeningstone', bell:'drownedbell', giant:'rustedgiant', cairn:'cairn', door:'lastdoor' };
 /* if a generic file is missing too, try these next */
 const MUSIC_FALLBACK = { wilds:['world'], cave:['dungeon'] };
 const MUSIC_FADE_MS = 900;

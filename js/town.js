@@ -19,7 +19,9 @@ const VALUES = {
   houndHood:25, reaverHelm:60, wardedHood:90, crown:300, tea:14, tar:8,
   /* late-game gear: something to save up for (guess) */
   longarm:650, stormPistol:800, glassSabre:600, poleaxe:700,
-  wardenHarness:900, duskweave:1000, carapace:1600, watchVisor:450, circlet:500
+  wardenHarness:900, duskweave:1000, carapace:1600, watchVisor:450, circlet:500,
+  /* found beyond the Reach (far.js) */
+  starCleaver:900, tideLance:1100, broodHide:1200, lampMantle:2000, starGlass:500, cantorMask:600, talon:120
 };
 for (const table of [WEAPONS, ARMOURS, HEADS, STACKS]) for (const id in table) table[id].value = VALUES[id] || 0;
 
@@ -139,6 +141,7 @@ const PEOPLE = {
           { label:'IS THERE A HOUSE TO BE HAD HERE?', to:'house', show:() => !Game.flags.home },
           checkOption('said_osk', { stat:'PER', value:7 }, 'FRESH BOOT PRINTS UNDER YOUR NORTH WALL.',
             'SHOW ME. REAVER SCOUTS, TWO NIGHTS OLD, AND I WALKED PAST THEM TWICE. THE COUNCIL PAYS FOR SHARP EYES.', { coin:40, xp:50 }),
+          lampOption('A LAMP? WE HAVE FORTY. ASK BROTHER ASHLOCK ABOUT THE OLD STORIES, OR THE BOY PIP WHO LIGHTS THEM. I WATCH THE ROAD, NOT THE SKY.'),
           { label:'GOODBYE.', leave:true }] },
       house:{ text:'THE OLD GATEHOUSE IN THE SOUTH CORNER, ACROSS FROM THE KETTLE. LOW WALLS, A DRY BED AND AN IRON STRONGBOX NOBODY HAS THE KEY TO BUT ME. ' + HOME_COST + ' COIN TO THE COUNCIL AND THE KEY IS YOURS.',
         options:[{ label:'I WILL TAKE IT.', cost:() => HOME_COST, then:'start',
@@ -165,6 +168,7 @@ const PEOPLE = {
             thanks:'IN FULL? WITH INTEREST? I HAVE BEEN WRITING TO THAT WOMAN FOR A YEAR. YOUR CUT, AS PROMISED.' }),
           checkOption('said_tilda', { stat:'INT', value:7 }, 'YOUR LEDGER IS OUT BY A WAGON-LOAD.',
             'SHOW ME. THAT WEASEL OF A CARTER HAS BEEN SKIMMING ME SINCE SPRING. TAKE THESE, WITH MY THANKS.', { items:() => [makeStack('cells', 2)], xp:50 }),
+          lampOption('PILGRIMS USED TO BUY BOOTS FROM MY MOTHER AND WALK EAST LOOKING FOR ONE. NONE EVER CAME BACK FOR A SECOND PAIR. BROTHER ASHLOCK KEEPS THEIR STORIES.'),
           { label:'GOODBYE.', leave:true }] },
       prices:{ text:'BY HOW WELL YOU HAGGLE. A SHARP TONGUE PAYS LESS AND SELLS FOR MORE. YOURS LOOKS TO BE WORTH ABOUT WHAT I AM OFFERING.' }
     } },
@@ -183,6 +187,8 @@ const PEOPLE = {
             thanks:'IT STILL HUMS. GOOD. TAKE THESE TONICS, AND WATCH MY HANDS: THIS IS HOW THEY ARE MADE.' }),
           checkOption('said_ashlock', { stat:'INT', value:7 }, 'DRAW THE BLIGHT FROM THE FEET, NOT THE ARM.',
             'HM. FORTY YEARS AT THIS AND A STRANGER SEES IT FIRST. I WILL TRY IT. HERE, FOR THE LESSON.', { items:() => [makeStack('tonic', 2)], xp:60 }),
+          lampOption('THE FIRST LAMP. SO YOU DREAM OF IT TOO. THE OLD LAMPWRIGHTS LIT IT WHEN THE SKY BURNED, AND EVERY WITCHLAMP IN THE REACH IS A SPLINTER OF ITS GLASS. THEY ARE ALL DIMMING. NAN THISTLE WALKED THE PILGRIM ROAD TO IT WHEN SHE WAS YOUNG. HER HOLLOW IS WEST OF HERE, IN THE DEAD WOODS. ASK HER.',
+            () => { Game.flags.lampHeard = true; markPlaces('hermit'); }),
           { label:'GOODBYE.', leave:true }] },
       glass:{ text:'MY TONICS NEED BARROW GLASS, AND MY KNEES NO LONGER NEED THE BARROW. BRING ME TWO SHARDS FROM THE RING OF STONES IN THE NORTH AND I WILL TEACH YOU THE BREWING OF IT.',
         options:[acceptOption('glass', 'I WILL FETCH THEM.', 'WALK QUICKLY THROUGH THE GLOWING GROUND. IT DOES NOT LIKE VISITORS.'), { label:'NOT NOW.', to:'start' }] },
@@ -241,6 +247,8 @@ const PEOPLE = {
             thanks:'IT ANSWERED. IT KNEW ITS OWN NAME. THEN THE REST OF THEM CAN BE WOKEN TOO. HERE, YOU HAVE EARNED EVERY CELL.' }),
           checkOption('said_vessa', { stat:'INT', value:8 }, 'YOUR ARC COILS ARE WOUND AGAINST THE GRAIN.',
             'THEY ARE NOT. THEY ARE. THAT IS WHY THE CELLS RUN HOT. SIT DOWN AND LOOK AT THE REST OF MY BENCH WITH ME.', { skill:'relic', up:3, items:() => [makeStack('cells', 2)], xp:80 }),
+          lampOption('THE STAR-WATCHERS OF THE DROWNED OBSERVATORY HAD A PIECE OF SOME GREAT LAMP, AND BUILT A LENS TO STUDY IT. THEIR MACHINES STILL GUARD THE PLACE, FAR SOUTH-EAST ON THE DRY SEA. I HAVE MARKED IT. BRING MACHINE LORE, OR A GREAT MANY CELLS.',
+            () => markPlaces('observatory')),
           { label:'GOODBYE.', leave:true }] },
       heart:{ text:'EAST OF HERE THE HILL ATE AN OLD-WORLD FOUNDRY. SOMETHING DOWN THERE STILL WORKS THE FURNACE, WHICH MEANS THE FURNACE HEART STILL RUNS. BRING IT TO ME. A HUNDRED COIN, AND THE BEST PLATE I HAVE EVER MADE.',
         options:[acceptOption('heart', 'I WILL GO DOWN.', 'THREE FLOORS, THE OLD PLANS SAY. THE STAIRS ARE IN THE FAR CORNERS. BRING CELLS, BANDAGES AND A FRIEND.'), { label:'NOT NOW.', to:'start' }] },
@@ -264,6 +272,8 @@ const PEOPLE = {
             thanks:'HE SIGNED? ORRIN VALE, WHO WOULD NOT SHARE A ROAD WITH HIS OWN SHADOW? YOU HAVE A TONGUE WORTH PAYING FOR.' }),
           checkOption('said_halda', { stat:'CHA', value:7 }, 'THIS TOWN NEEDS ONE VOICE. MINE CARRIES.',
             'FLATTERY. GOOD FLATTERY, THOUGH. SAY IT AGAIN AT THE COUNCIL FIRE TONIGHT, LOUDER. WE PAY SPEAKERS HERE.', { coin:50, skill:'speech', up:3, xp:50 }),
+          lampOption('PILGRIM TALK. BUT THE PILGRIM ROAD IS REAL. IT RUNS ON EAST PAST THE REAVER HOLD AND ENDS AT WAYREST, THE LAST WALLS BEFORE THE CINDER BARRENS. I HAVE MARKED IT. NOTHING THAT LIVES OUT THERE IS SMALL.',
+            () => markPlaces('wayrest')),
           { label:'GOODBYE.', leave:true }] },
       reavers:{ text:'REAVERS HAVE A CAMP NORTH OF THE EAST ROAD, HALFWAY TO LASTLIGHT. THEY BLEED EVERY WAGON WE SEND. KILL FOUR AND THE REST WILL SCATTER. NINETY COIN.',
         options:[acceptOption('reavers', 'I WILL BREAK THEM.', 'ONE OF THEM CARRIES A GUN. DO NOT STAND IN THE OPEN.'), { label:'NOT NOW.', to:'start' }] },
@@ -298,6 +308,8 @@ const PEOPLE = {
       start:{ text:'SIT IF YOU ARE SITTING. THE FIRE DOES NOT MIND WHO IT WARMS. I HAVE SALVES, AND I HAVE STORIES, AND ONLY ONE OF THEM COSTS COIN.',
         options:[{ label:'SHOW ME YOUR SALVES.', shop:true }, { label:'TELL ME A STORY.', to:'story' }, checkOption('said_thistle', { stat:'INT', value:6 }, 'YOUR STONE DOES NOT LISTEN. IT REMEMBERS.',
             'CLEVER. IT TOOK ME THIRTY WINTERS TO SEE THAT. DRINK THIS BEFORE YOU PUT YOUR EAR TO IT, THEN.', { items:() => [makeStack('tea', 3)], xp:50 }),
+          lampOption('I WALKED EAST UNTIL THE ROAD ENDED AT WAYREST, AND THEN FURTHER. THE LAMP STANDS BEHIND A DOOR OF BLACK GLASS, AND THE DOOR OPENS ONLY TO THE LAMP\'S OWN GLASS. THREE SHARDS WERE CARRIED OFF LONG AGO. ONE WENT DOWN AN ASHMAW\'S THROAT, ONE TO THE STAR-WATCHERS ON THE DRY SEA, ONE TO THE SINGERS IN THE SOUTH-WEST. I HAVE MARKED WHAT I REMEMBER. I TURNED BACK. YOU WILL NOT.',
+            () => { Game.flags.lampHeard = Game.flags.lampThistle = true; markPlaces('wayrest', 'warren', 'observatory', 'choir'); }),
           { label:'GOODBYE.', leave:true }] },
       story:{ text:'FAR EAST OF HERE, NORTH OF WHERE THE REAVERS CAMP, STANDS A BLACK STONE THAT LISTENS. PUT YOUR EAR TO IT AND YOU COME AWAY KNOWING MORE THAN YOU DID, AND A LITTLE SICKER. I HAVE MARKED WHERE. I WAS YOUNG ONCE, AND CURIOUS.',
         enter(){ Game.known.stone = true; } }
@@ -318,6 +330,8 @@ const PEOPLE = {
             run(){ questState('debt').count = 1; return 'TILDA. I WONDERED WHEN SHE WOULD SEND SOMEONE WHO COULD COUNT. FINE. FULL WEIGHT, AND YOU SAW ME PAY IT. IT GOES NORTH ON THE NEXT WAGON.'; } },
           checkOption('said_brine', { stat:'LCK', value:7 }, 'CUT YOUR CARDS. HIGH DRAW TAKES THE POT.',
             'THE DROWNED QUEEN, ON THE FIRST CUT. I HAVE NOT SEEN HER IN A YEAR. TAKE IT, AND STAY AWAY FROM MY TABLE.', { coin:80, xp:30 }),
+          lampOption('THE GLASS CHOIR SINGS TO A PIECE OF IT. FAR SOUTH-WEST, PAST THE KING\'S BARROW, WHERE THE SALT TURNS TO GLASS. ON A STILL NIGHT YOU CAN HEAR THEM FROM MY DOOR. I HAVE MARKED IT. DO NOT SING BACK.',
+            () => markPlaces('choir')),
           { label:'GOODBYE.', leave:true }] },
       flats:{ text:'GLASS THAT WALKS. THEY COME OFF THE GLASSFIELD IN THE EAST WHEN THE WIND IS RIGHT. AND SOUTH-EAST THERE IS A BELL NOBODY HUNG, WITH A ROPE NOBODY TIED. I WOULD NOT.' },
       sack:{ text:'I PACK MY FLASKS IN GROUND GLASS, AND MY SACK IS EMPTY. BRING ME FIVE SHARDS OF BARROW GLASS AND I WILL SHOW YOU HOW A FIRE FLASK IS MADE.',
@@ -338,6 +352,8 @@ const PEOPLE = {
             run(){ questState('treaty').count = 1; return 'MY IDEA? HM. IT DOES SOUND LIKE ME. HALF THE ROADS EACH AND HER RIFLES ANSWER MY HORN. TELL THE REEVE SHE HAS A PACT.'; } },
           checkOption('said_vale', { stat:'STR', value:7 }, 'YOUR MEN SAY NOBODY PUTS YOUR ARM DOWN.',
             'NOBODY HAD. THE WATCH WILL TALK ABOUT THAT FOR A MONTH. HERE IS THE POT THEY BET AGAINST YOU.', { coin:60, xp:50 }),
+          lampOption('MY PATROLS SEE A DOME OF GREEN BRASS OUT ON THE DRY SEA, EAST AND SOUTH OF THE DROWNED BELL. LIGHTS MOVE IN IT. I HAVE MARKED IT FOR YOU, AND I LOST TWO MEN LEARNING THAT MUCH.',
+            () => markPlaces('observatory')),
           { label:'GOODBYE.', leave:true }] },
       king:{ text:'WEST ALONG THE FLATS THERE IS A BARROW IN THE DEAD WOODS. A KING WAS BURIED THERE BEFORE THE BURNING. HE GOT UP. HIS DEAD WALK OUR SHORE AT NIGHT. GO DOWN, THREE FLOORS, AND END HIM. TWO HUNDRED COIN.',
         options:[acceptOption('king', 'I WILL END HIM.', 'FIRE DOES LITTLE TO THEM. IRON DOES MORE. TAKE TONICS: THE GROUND AROUND THE BARROW IS SICK.'), { label:'NOT NOW.', to:'start' }] },
@@ -393,8 +409,68 @@ const PEOPLE = {
       start:{ text:'I LIGHT THE WITCHLAMPS EVERY DUSK. THEY BURN WITHOUT OIL IF YOU ASK THEM RIGHT. ARE YOU FROM OUTSIDE? IS IT TRUE THE HOUNDS ARE MADE OF ASH?',
         options:[{ label:'ASH AND TEETH, MOSTLY.', to:'ash' }, checkOption('said_pip', { stat:'CHA', value:6 }, 'WANT TO HEAR WHAT LIVES UNDER THE FOUNDRY?',
             'A GIANT? MADE OF IRON? WITH A HAMMER? TAKE MY LUCKY COIN. YOU NEED IT MORE THAN I DO OUT THERE.', { coin:1, xp:30 }),
+          lampOption('THE WITCHLAMPS NEVER GO OUT, NOT REALLY. BUT THEY ARE DIMMER THIS YEAR, ALL OF THEM AT ONCE. BROTHER ASHLOCK SAYS THEY ARE ALL LIT FROM ONE LAMP FAR AWAY. ASK HIM. HE KNOWS THE OLD NAME FOR IT.'),
           { label:'GOODBYE.', leave:true }] },
       ash:{ text:'I KNEW IT. OSK SAYS I CANNOT GO SEE UNTIL I AM TALLER THAN HIS RIFLE.' }
+    } },
+  /* ----- Wayrest: the last town, at the end of the pilgrim road (far.js) ----- */
+  dask:{ name:'QUARTERMASTER DASK', role:'TRADER', look:{ armour:'plate', head:'goggles', weapon:'none', skin:2, hair:0 },
+    teaches:['relic', 'throwing'],
+    stock:() => [makeWeapon('longarm'), makeWeapon('stormPistol'), makeWeapon('poleaxe'), makeWeapon('fireFlask', 0, 5), makeArmour('wardenHarness'), makeArmour('carapace'), makeHead('watchVisor'),
+                 makeStack('rounds', 60), makeStack('cells', 8), makeStack('salve', 6), makeStack('tonic', 6), makeStack('bandage', 8), makeStack('tea', 4), makeStack('lockpicks', 1)],
+    lines:{
+      start:{ text:'EVERYTHING HERE CAME UP THE PILGRIM ROAD ON SOMEBODY\'S BACK, AND IS PRICED LIKE IT. I ALSO BUY ASHMAW TALONS, AT A PRICE THAT SAYS HOW I FEEL ABOUT ASHMAWS.',
+        options:[{ label:'SHOW ME WHAT YOU HAVE.', shop:true }, { label:'TELL ME ABOUT ASHMAWS.', to:'maws' },
+          ...questOptions('maws', { ask:'IS THERE A BOUNTY ON THEM?', offer:'bounty', report:'ABOUT THE ASHMAW BOUNTY.',
+            waiting:'TWO, I SAID. I CAN STILL HEAR ONE FROM THE WALL AT NIGHT.',
+            thanks:'TWO ASHMAWS. I HAVE KNOWN WHOLE CARAVANS THAT COULD NOT MANAGE ONE. WAYREST PAYS, AND GLADLY.' }),
+          lampOption('I SELL TO PEOPLE WALKING TOWARD IT. I HAVE NEVER YET SOLD TO ONE WALKING BACK. BUY THE GOOD ARMOUR. TALK TO SISTER CORRA BY THE WELL, SHE KEEPS WHAT THE PILGRIMS KNEW.'),
+          { label:'GOODBYE.', leave:true }] },
+      maws:{ text:'BIG AS A WAGON, QUICK AS A HOUND, AND THEY BITE TWICE BEFORE YOU HAVE FINISHED BEING SURPRISED. BULLETS SLIDE OFF THE HIDE. FIRE AND RELIC BOLTS BITE DEEPER. FRIGHTEN IT IF YOU HAVE THE KNACK. NEVER STAND NEXT TO ONE WITH AN EMPTY GUN.' },
+      bounty:{ text:'THERE IS NOW. ONE NESTS IN THE SKYFALL CRATER, SOUTH-EAST OF HERE, AND THEY BREED IN THE WARREN TO THE NORTH-EAST. KILL TWO, ANYWHERE, AND WAYREST WILL PAY THREE HUNDRED COIN.',
+        enter(){ markPlaces('crater', 'warren'); },
+        options:[acceptOption('maws', 'I WILL HUNT THEM.', 'THEN I WILL KEEP A BED PAID FOR YOU, IN CASE THERE IS ENOUGH OF YOU LEFT TO USE IT.'), { label:'NOT NOW.', to:'start' }] }
+    } },
+  mott:{ name:'MOTT', role:'KEEPER OF THE PILGRIM CELLS', look:{ armour:'clothes', head:'hat', weapon:'none', skin:1, hair:3 },
+    teaches:['survival'],
+    lines:{
+      start:{ text:'A CELL, A BLANKET AND A BOLT ON THE DOOR. THAT IS ALL THE PILGRIMS EVER ASKED OF WAYREST, AND IT IS ALL WE HAVE.',
+        options:[
+          { label:'A CELL FOR THE NIGHT.', cost:() => INN_COST,
+            run(w){ sleepAtInn(w); return 'STILL HERE, THEN. GOOD. THE ONES WHO LEAVE BEFORE DAWN DO NOT ALWAYS GET FAR.'; } },
+          { label:'WHAT LIES BEYOND THE WALL?', to:'beyond' },
+          lampOption('EVERY PILGRIM WHO SLEEPS HERE ASKS THAT. THE FEW WHO CAME BACK ALL SAID THE SAME: GO SOUTH TO THE CAIRN, THEN ON TO THE FAR SOUTH-EAST CORNER, WHERE THE HILLS CLOSE ROUND SOMETHING GREEN. I HAVE MARKED THE CAIRN.',
+            () => markPlaces('cairn')),
+          { label:'GOODBYE.', leave:true }] },
+      beyond:{ text:'THE CINDER BARRENS. NO ROADS AND NO WATER. NORTH-EAST THE ASHMAWS BREED IN A WARREN. SOUTH-EAST SOMETHING FELL FROM THE SKY AND ONE OF THEM SLEEPS IN THE HOLE. CAMP ONLY WHEN YOU MUST.',
+        enter(){ markPlaces('warren', 'crater'); } }
+    } },
+  corra:{ name:'SISTER CORRA', role:'LAST OF THE LAMP PILGRIMS', look:{ armour:'coat', head:'hood', weapon:'none', skin:0, hair:3 },
+    teaches:['whisper', 'mending'],
+    lines:{
+      start:{ text:'I SET OUT FOR THE LAMP FORTY YEARS AGO AND GOT AS FAR AS THIS WELL. SOMEONE HAS TO MEND THE ONES WHO GO FURTHER. SIT.',
+        options:[
+          { label:'TEND MY WOUNDS.', cost:healCost, off:ch => ch.hp >= ch.maxHp ? 'NOT HURT' : null,
+            run(w){ const ch = w.hero; payCoin(ch, -healCost(ch)); ch.hp = ch.maxHp; return 'THERE. WHOLE AGAIN. TRY TO STAY THAT WAY PAST THE GATE.'; } },
+          { label:'DRAW OUT SOME BLIGHT.', cost:() => BLIGHT_CURE_COST, off:ch => ch.blight ? null : 'NO BLIGHT',
+            run(w){ const ch = w.hero; payCoin(ch, -BLIGHT_CURE_COST); addBlight(ch, -1); return ch.blight ? 'ONE THREAD OUT. THE BARRENS PUT IN MORE THAN THAT.' : 'CLEAN. THE LAMP WOULD KNOW YOU NOW.'; } },
+          lampOption(() => 'IT IS REAL. THE LAST DOOR STANDS IN THE ONE GAP IN THE HILLS, FAR SOUTH-EAST. I HAVE MARKED IT. IT OPENS TO THREE SHARDS OF THE LAMP\'S OWN GLASS: ONE IN THE ASHMAW WARREN, ONE IN THE DROWNED OBSERVATORY, ONE IN THE GLASS CHOIR. YOU CARRY ' + shards() + '. I CARRIED NONE. THAT WAS MY MISTAKE.',
+            () => { Game.flags.lampHeard = Game.flags.lampThistle = true; markPlaces('door', 'warren', 'observatory', 'choir'); }),
+          { label:'GOODBYE.', leave:true }] }
+    } },
+  /* ----- the Still Green: the end of the main quest (story.js) ----- */
+  lampwright:{ name:'THE LAMPWRIGHT', role:'KEEPER OF THE FIRST LAMP', look:{ armour:'coat', head:'none', weapon:'none', skin:1, hair:3 },
+    lines:{
+      start:{ text:() => Game.flags.lampEnd === 'lit' ? 'IT BURNS STEADY. LISTEN: NO HUM, NO FLICKER. I HAD FORGOTTEN WHAT THAT WAS LIKE. REST HERE WHENEVER THE ROAD LETS YOU, KEEPER.'
+                       : Game.flags.lampEnd ? 'THE LAMP IS DARK AND THE GRASS IS STILL GREEN, FOR NOW. YOU CARRY IT. SO CARRY IT SOMEWHERE THAT NEEDS IT.'
+                       : 'YOU CAME. I HAVE CALLED FOR A HUNDRED YEARS, AND YOU ARE THE ONE WHO HEARD AND KEPT WALKING. THE LAMP IS FAILING. THREE SHARDS OF ITS GLASS WERE STOLEN, AND YOU CARRY THEM. SET THEM BACK AND IT BURNS FOR ANOTHER AGE. BUT I AM OLD, AND I WILL NOT LIE TO YOU: A HAND THAT HOLDS ALL THREE COULD TAKE THE FLAME INSTEAD.',
+        options:[
+          { label:'SET THE SHARDS BACK. KEEP IT LIT.', show:() => !Game.flags.lampEnd, off:() => shards() >= SHARDS_NEEDED ? null : 'NO SHARDS', run:w => endStory(w, 'lit') },
+          { label:'TAKE THE FLAME FOR MYSELF.', show:() => !Game.flags.lampEnd, off:() => shards() >= SHARDS_NEEDED ? null : 'NO SHARDS', run:w => endStory(w, 'taken') },
+          { label:'WHAT IS THIS PLACE?', to:'place' },
+          { label:'LET ME REST HERE A WHILE.', run(w){ sleepInBed(w, 0); return 'SLEEP. NOTHING HUNTS ON THIS GRASS.'; } },
+          { label:'GOODBYE.', leave:true }] },
+      place:{ text:'THE ONE VALLEY THE BLIGHT NEVER REACHED, BECAUSE THE LAMP WAS LIT IN TIME. EVERY WITCHLAMP IN THE REACH IS A SPLINTER OF IT AND BURNS ONLY WHILE IT BURNS. THAT IS WHY YOUR TOWNS STILL STAND. THAT IS WHAT YOU DREAMED OF.' }
     } }
 };
 function newNpc(id, i, j){

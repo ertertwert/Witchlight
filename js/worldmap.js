@@ -6,45 +6,65 @@
    Top half: the map and travel rules. Bottom half: the screen. */
 
 const WORLD_NAME = 'THE BURNED REACH';
-const CELL = 12, WORLD_W = 72, WORLD_H = 34;
+const CELL = 12, WORLD_W = 112, WORLD_H = 54;
 const VIEW_W = 32, VIEW_H = 14;          // cells of the world visible at once
 /* . wastes   = old road   t dead woods   ~ blighted ground   ^ hills   w tar mere   s salt flats
    Places are not drawn in this grid: they are listed in LOCATIONS below. */
 const WORLD_ROWS = [
-"^^^^..........tt......~~~~..................^...........................",
-"^^^.....tt.....t.....~~~~~~..^^..........^^^^^^^...............^........",
-"^^....R========......~~~B~~..^^^............^.....~..........^^^^^......",
-"^.....=..tt...=.......~~~~....^^......t.........~~~~~......^t^^^^^^^....",
-"......=.......=.....t..~~......^.....tttt.......~~~~~......ttt^^^^......",
-"..tt..=.......====......t.....^.....tttttt....~~~~~~~~~..tttttt^........",
-"..ttt.=..^^......=............^.....tttt........~~~~~~.....tttt.........",
-"......=.^^^^.....=....ww......^.......t.........~~~~................^^^.",
-"......=..^^......=...wwww...tt....................~.................^^^.",
-"...====..........=====www....t........=.................========....^^^^",
-"...=....tt...........=................=.................=...........^^^.",
-"...=...ttt......^^...=====T==================.....t.....=...........^^..",
-"...=....t......^^^^.......=.................=..tttttt...=^^^.........^..",
-"...=............^^........=........^........=.....t.....=.^.......ttt...",
-"...=......................=.......^^^.......=...........=.......^ttttt..",
-"...=......................=.......^^^.......=...........=.....^^^^ttt...",
-".....t.....^^^^^^^^.......=.......^^^.......==================..^.......",
-"...ttttt..^^^^^^^^.^...t..=........^^.......................^=..........",
-"..tttttt...^^^^.^...tttttt=........^.....w..........^........=..........",
-"..ttttttt...........tttttt=t............www........^^^...........^^^^...",
-"..ttttttt....~......tttttt========.....wwwwww.....^^^^..........^^^^^^..",
-"...ttttt....~~~........t......=........wwwww.......^^^...........^^^^...",
-"..............................=..........w..........^...................",
-"..............................=.........................................",
-"..............................=.........................................",
-"sss..ss..stss.s.ss..ss.s.s..s.=sss...s^ss.swwwws..ss.sss...s~s..ss....ss",
-"..ss.s.ttttt.t.ss..sss^s.sss..=.ss.s^^^^^.s....s.....ssss~~~~~s~s.s.....",
-"sssssstttttttttssss^^^^^^sssss=ssssssssssssssssssssssssss~~~~~~~~sssssss",
-"ssssssstttt~tttsssssssssssssss=ssssssssssssssssswssssss~s~~~~~~~~sssssss",
-"ssssssstt~~~~~tsssssssssssssss=sssssssssssssssswwwsssssss~~~~~~~~sssssss",
-"ssssssstt~~~~~~ssssswsssssssss==============swwwwwwssssss~s~~~~~ssssssss",
-"sssssssss~~~~~ssssswwwssssssssssssssssssssssssswwwssssssssssssssssssssss",
-"sssssssssssssssssssssssssssssssssssssssssssssssswsssssssssssssssssssssss",
-"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"];
+"^^^^..........tt......~~~~..................^................................~~^^^^^^^^^^tttbbbbbbbbbtttbbbbbb~~",
+"^^^.....tt.....t.....~~~~~~..^^..........^^^^^^^...............^..............b^^^^^^^^^btttbbbbbbbbbbttbbbbbb~~",
+"^^....R========......~~~B~~..^^^............^.....~..........^^^^^............bb^^^^^^bbbtttbbbbbbbbbbbbbbbbbb~~",
+"^.....=..tt...=.......~~~~....^^......t.........~~~~~......^t^^^^^^^..........bbbbbbbbbbbtttbbb^bbbbbbbbbbbbbb~~",
+"......=.......=.....t..~~......^.....tttt.......~~~~~......ttt^^^^............bbbbbbbbbbbbtbbbb^^bbbbbbb^^^bb~~~",
+"..tt..=.......====......t.....^.....tttttt....~~~~~~~~~..tttttt^..............bbbbbbbbbbbbbbbbb^^bbbbbbb^^^ttt~~",
+"..ttt.=..^^......=............^.....tttt........~~~~~~.....tttt...............bbbbbbbbbbbbbbbbb^bbbbbbbbb^^ttt~~",
+"......=.^^^^.....=....ww......^.......t.........~~~~................^^^.......bbbbbbbbbbbbbbbbbbbbbbbbbbb^bbtt~~",
+"......=..^^......=...wwww...tt....................~.................^^^.......bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb~~~",
+"...====..........=====www....t........=.................========....^^^^......bbbbbbbbbbbb^bbbbbbbbbbbbbbbbbbb~~",
+"...=....tt...........=................=.................=............^^.......bbbbbbbbbbb^^^bbbbbbbbbbbbbbbbbb~~",
+"...=...ttt......^^...=====T==================.....t.....=............^........bbbbbbbbbbbb^bbbbtttbbbbbbbbbbbbb~",
+"...=....t......^^^^.......=.................=..tttttt...=^^^.........^........bbbbbbbbbbbbbbbbttttt~bbbbbbbbbbbb",
+"...=............^^........=........^........=.....t.....=.^.......ttt...===============bbbbbbbbttt~~~bbbbbbbbbbb",
+"...=......................=.......^^^.......=...........=.......^ttttt........bbbbbbbbbbbbbbbbbb~~~~~bbbbbbbbbbb",
+"...=......................=.......^^^.......=...........=.....^^^^ttt...^.....bbbbbb^^bbbbbbbbbb~~~~bbbbbbbbbbbb",
+".....t.....^^^^^^^^.......=.......^^^.......==================..^.............bbbbbb^^bbbbbbbbbbbbbbbbbbbbbbbbbb",
+"...ttttt..^^^^^^^^.^...t..=........^^.......................^=................bbbbbbb^bbbbbbbbbbbbbbbbbbbbtttttb",
+"..tttttt...^^^^.^...tttttt=........^.....w..........^........=............bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbtttttb",
+"..ttttttt...........tttttt=t............www........^^^...........^^^^.....^^^^^^^^^bbbbbbbbbbbbbbbbbbbbb^^^ttttb",
+"..ttttttt....~......tttttt========.....wwwwww.....^^^^..........^^^^^^....^^^^^^^^^^~~bbbbbbbbbbbbbbbbbb^^^^tttb",
+"...ttttt....~~~........t......=........wwwww.......^^^...........^^^^.....^^^^^^^^^~t~~bbbbbbbbbbbbbbbbb^^^bbbbb",
+"..............................=..........w..........^.....................^^^^bbbbttttttttttbbbbbbbbbbbbb^^bbbbb",
+"..............................=...........................................bbbbbbbttttttttttttbbbbbbbbbbbbbbbbbbb",
+"..............................=...............................................bbbtttttttttttttbbbbbbbbbbbbbbb^^^",
+"sss..ss..stss.s.ss..ss.s.s..s.=sss...s^ss.swwwws..ss.sss...s~s..ss....ssssssssssstttttttttttttbbbbbbbbbbbbbb^^^^",
+"..ss.s.ttttt.t.ss..sss^s.sss..=.ss.s^^^^^.s....s.....ssss~~~~~s~s.s.....sssssssssttttttttttttbbbbbbbbbbbbbbbb^^^",
+"sssssstttttttttssss^^^^^^sssss=ssssssssssssssssssssssssss~~~~~~~~ssssssssssssssssstttttttttttbbbb~~bbbbbbbbbbb^^",
+"ssssssstttt~tttsssssssssssssss=ssssssssssssssssswssssss~s~~~~~~~~sssssssssssssssssstttttttttbbb~~~~~bbbb^^^bbbb~",
+"ssssssstt~~~~~tsssssssssssssss=sssssssssssssssswwwsssssss~~~~~~~~ssssssstttsssssss^^^^b^^^tbbbbb~^b^^^^^^^^bbbb~",
+"ssssssstt~~~~~~ssssswsssssssss==============swwwwwwssssss~s~~~~~ssssssssttttsss^^^^^^^bbbbbbbbbbbbb^^^^^^^^^bbbb",
+"sssssssss~~~~~ssssswwwssssssssssssssssssssssssswwwssssssssssssssssssssssttttsss^^^^^^^s^^^^^^bbbbb^^^^^^^^^bbbbb",
+"sssssssssssssssssssssssssssssssssssssssssssssssswsssssssssssssssssssssssttttssssss^^^^s^^^^^~~bbbbb^^^^bbbbbbbbb",
+"sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssstttttsssstttttbb^^^^~~bbbbb^^^bbbbbbbbbb",
+"^^ssssssssssss^^sss~~~~~ssssssssssssssswww~~~~~~~~~ss^^^^^^^^^^^^~ssssssssssssssssssbbbbb^^~~~wwwwwwwssssssbbbbb",
+"^^ssssssss^^^^^^^^s~~~~~~sssssssssssssswww~~~~~~~~~s^^^^^^^^^^^^~~~sssssssssssssssssbbbbb^^~~~wwwwwwwsssssbbbbbb",
+"^^ssssssss^^^^^^^ss~~~~~ssssssssssssssswww~~~~~~~~~s^^^^^^^^^^^^~~ssssssssssssssssssbbbbb^^^~~wwwwww^ssssbbbbbbb",
+"^^ssssssssss^^^^^sss~~~~sssssssssssssss~w~~~~~~~~~~s^^^^^^^ssss^^^ssssssssssssssssssbbbbb^^^~~wwwwww^ssssbbbbbbb",
+"sssssssssssss^^^^ssssssssssssssssssssss~~~~~~~~~~~^^^^^^ssssssss^^^sssssssssssssssssbbbbs^^^~swwwww^^^sssbbbbbbb",
+"sssssssssssss^^^^ssswwsssssssssssssssss~~~~~~~sss^^^^ssssssssssw^^^sssssssssssssssssbbbss^^^^^^^^^^^^^ssssbbbbss",
+"sssssssssssss^^^^sswwwwssssssssssssssss~~~~~~~sss^^^^ssssssswwww^^^sssssssssssssssssbbbss^^^^^^^^^^^^^bbbsssssss",
+"sssssssssssss^^^^ssswwssssssssssssssss~~~~~~~ssss^^^^ssssssswwww^^^sssssssssssssssssbbssssww^^^^^^^^^^^^^^^^^^^^",
+"sssssssssssss^^^^sssssssssssssssssssss~~~~~~~ssssssssssssssswwwwwwsssssssss^ssssssssbbsssssss^^^^^bb^^^^^^^^^^^^",
+"sssssssss^^^^^^^^ssssssssssssssssssssss~~~~~~ssssssssssssssswwsssssssssss^^^^sssssssbbssssssss^^^sbb^^ggggggggg^",
+"ssss^^^^^^^^^^sss^^^^^sssssssssssssssss~~~~~~ssssssssssssssswsssssssssssssssssssssssbbssssssssssssss^^ggggggggg^",
+"ssss^^^^^^^^^ssss^^^^^sssssssssssssssss~~~~~~ssssssssssssssswssssssss^s^^^^^^^ssssssbbssssssss^^^sss^^ggggggggg^",
+"sssss^^^^^^^ssssss^^^^sssssssssssssssss~~~~~~ssssssssssssssswssssssss^s^^^^^^sssssssbbbssssssss^ssss^^ggggggggg^",
+"ssssssssswwwsssssss^^^~sssssssssssssssss~~~~~ssssssssssssssswssssssssss^ssssssssssssbbbsssssssssssss..ggggggggg^",
+"ssss~~~~~~wssssssss^ss~sssssssssssssssss~~~~~sssssssssssssssssssssssssssssssssssssssbbbssssssssss~~~^^ggggggggg^",
+"ssss~~~~~~~ssssssss^^^~sssssssssssssssss~~~~~sssssssssss~ss^^^^^^^^^^wwwssssssswwwwwwwbsssssssss~~~~^^ggggggggg^",
+"wsss~~~~~~~ssssssss~^^~swwwsssssssssssss~~~~~sssssssssss~~s^^^^^^^^^^wwwwsssssswwwwwwwwssssssssss~~~^^ggggggggg^",
+"wsss~~~~~~~sssssss~~^^~ssssssssssssssssss~~ssssssssssss~~~s^^^^^^^^^swwwssssssswwwwwwwbsssssssssssss^^ggggggggg^",
+"ssssss~~~~sssssss~~~^^~ssssssssssssssssssssssssssssssss~~~^^^^^^^ssssssssssssssswwssbbbssssssssssssb^^ggggggggg^",
+"ssssssssssss~~~~~~~~^^~~sssssssssssssssssssssssssssssss~~~^^^^^sssssssssssssssssssssbbbsssssssssssbb^^^^^^^^^^^^"];
 /* minutes: time to cross one cell. danger: % chance of an encounter per cell.
    blight: Blight gained per cell unless your Blight Resistance turns it. All (guess). */
 const TERRAIN = {
@@ -53,6 +73,8 @@ const TERRAIN = {
   't':{ name:'DEAD WOODS',      minutes:90, danger:14 },
   '~':{ name:'BLIGHTED GROUND', minutes:60, danger:16, blight:1 },
   's':{ name:'SALT FLATS',      minutes:45, danger:7 },
+  'b':{ name:'CINDER BARRENS',  minutes:75, danger:18 },         // the far east: slow, empty and hungry
+  'g':{ name:'THE STILL GREEN', blocked:true },                  // the valley behind the Last Door (story.js)
   '^':{ name:'BROKEN HILLS',    blocked:true },
   'w':{ name:'TAR MERE',        blocked:true }
 };
@@ -78,7 +100,15 @@ const LOCATIONS = [
   { id:'foundry',    x:61, y:18, name:'THE SUNKEN FOUNDRY', icon:'vault',  area:'foundry1' },
   { id:'kingbarrow', x:11, y:29, name:"THE HOLLOW KING'S BARROW", icon:'crypt', area:'kingbarrow1' },
   { id:'bell',       x:51, y:32, name:'THE DROWNED BELL',   icon:'bell',   event:'bell' },
-  { id:'giant',      x:68, y:17, name:'THE RUSTED GIANT',   icon:'giant',  event:'giant' }
+  { id:'giant',      x:68, y:17, name:'THE RUSTED GIANT',   icon:'giant',  event:'giant' },
+  /* beyond the Reach (areas in far.js). Far apart on purpose: getting there is a trek. */
+  { id:'wayrest',     x:86,  y:13, name:'WAYREST',                 icon:'town',   area:'wayrest' },
+  { id:'warren',      x:104, y:6,  name:'THE ASHMAW WARREN',       icon:'cave',   area:'warren1' },
+  { id:'crater',      x:98,  y:20, name:'THE SKYFALL CRATER',      icon:'crater', area:'crater' },
+  { id:'cairn',       x:95,  y:30, name:"THE PILGRIMS' CAIRN",     icon:'cairn',  event:'cairn' },
+  { id:'observatory', x:70,  y:44, name:'THE DROWNED OBSERVATORY', icon:'dome',   area:'obs1' },
+  { id:'choir',       x:20,  y:48, name:'THE GLASS CHOIR',         icon:'crypt',  area:'choir1' },
+  { id:'door',        x:101, y:47, name:'THE LAST DOOR',           icon:'door',   event:'door' }
 ];
 const CAMP_HOURS = 8, CAMP_BLIGHT = 1;        // (guess)
 /* Camping is a gamble. The base chance of an ambush is CAMP_DANGER %, eased by Survival like any encounter but
@@ -104,6 +134,7 @@ function startGame(ch, choices = {}){
   Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, party:[], flags:{}, kills:{}, encounters:0, slot:null });
   Object.assign(WorldMap, { busy:false, event:null, x:6, y:2, hover:null });
   enterArea('ruin');
+  beginStory();                      // story.js: the dream that sets you walking
 }
 /* Open a place. Its world is kept, so dead hounds stay dead and looted crates stay empty. */
 function enterArea(id, arrive){
@@ -119,7 +150,7 @@ function enterArea(id, arrive){
    cleared, something moves back in: the same kinds of enemy in the same spots, swapped
    for tougher kinds once your level is high enough, and with more health the higher
    your level. Empty crates get a little new loot. Bosses never come back. All (guess). */
-const RESTOCK_AREAS = ['ruin', 'barrow', 'cave', 'reavers', 'crypt', 'hold', 'glassfield', 'tarworks'];
+const RESTOCK_AREAS = ['ruin', 'barrow', 'cave', 'reavers', 'crypt', 'hold', 'glassfield', 'tarworks', 'crater'];
 const RESTOCK_DAYS = 7;
 /* enemy id: [hero level at which it is replaced, the tougher enemy id]. Followed again, so a hound can become a stalker. */
 const TOUGHER = { ashHound:[5, 'blightHound'], blightHound:[9, 'glassStalker'], reaver:[6, 'reaverBrute'], wight:[8, 'boneWarden'] };
@@ -229,8 +260,14 @@ async function travel(path){
 /* ---------- encounters ---------- */
 /* Who you might meet: hounds anywhere, reavers once you are level 3, and worse on bad ground:
    glass stalkers on the salt flats, blight hounds where the ground glows. foes is a string of enemy letters. (guess) */
+const FAR_EAST = 76, FAR_SOUTH = 36;      // past these lines of the map the wilds turn much nastier (guess)
 function pickFoes(ch){
   const land = worldChar(Game.pos.x, Game.pos.y);
+  if (Game.pos.x >= FAR_EAST || Game.pos.y >= FAR_SOUTH){
+    const r = d100();
+    if (r <= 12 && ch.level >= 6) return { foes:'4', name:'ASHMAW', sound:'YOU WAKE TO THE GROUND SHAKING. ' };
+    if (r <= 60) return { foes:'j'.repeat(roll(2, 3)), name:'CINDER STALKERS', sound:'YOU WAKE TO A SMELL OF BURNING HAIR. ' };
+  }
   if (land === 's' && d100() <= 45) return { foes:'k'.repeat(ch.level >= 4 ? roll(1, 2) : 1), name:'GLASS STALKERS', sound:'YOU WAKE TO A SOUND LIKE WIND OVER BOTTLES. ' };
   if (land === '~' && d100() <= 50) return { foes:'y'.repeat(roll(1, 2)), name:'BLIGHT HOUNDS', sound:'YOU WAKE TO GROWLING. ' };
   if (ch.level >= 3 && d100() <= 30) return { foes: ch.level >= 7 ? 'vga' : ch.level >= 5 ? 'vgv' : 'vg', name:'REAVERS', sound:'YOU WAKE TO BOOTS ON GRAVEL. ' };
@@ -415,6 +452,10 @@ const WORLD_ICONS = {
   bell:  ["............","....kkkk....","...kyyyyk...","...kyyPyk...","..kyyyyPyk..","..kyyyyPyk..","..kyyyyPPk..",".kyyyyyyPPk.",".kkkkkkkkkk.",".....kk.....","....kMMk....","............"],
   works: ["............",".....kk.....","....kCCk....","....kkkk....","...kC..Ck...","...kCkkCk...","..kC.kk.Ck..","..kCkkkkCk..",".kC..kk..Ck.",".kkkkkkkkkk.","..uuuuuuuu..","............"],
   giant: ["............","............","...kkkkkk...","..kCCCCCCk..",".kCCkkCCkCk.",".kCkMMkCkMk.",".kCCkkCCkCk.",".kcCCCCCCck.",".kckckckckk.","..kkkkkkkk..","............","............"],
+  crater:["............","............","....kkkk....","..kkccCCkk..",".kccuuuuCCk.","kccuukkuuCCk","kcuukMMkuuCk","kccuukkuuCCk",".kccuuuuCCk.","..kkccCCkk..","....kkkk....","............"],
+  cairn: ["............","............",".....kk.....","....kCCk....","....kcck....","...kCCCCk...","...kcCcck...","..kCCcCCCk..","..kcccCcck..",".kCCCcCCCCk.",".kkkkkkkkkk.","............"],
+  door:  ["............","..kkkkkkkk..",".kCCCCCCCCk.",".kCkkkkkkCk.",".kCkuuuukCk.",".kCkuMuukCk.",".kCkuuMukCk.",".kCkuMuukCk.",".kCkuuuukCk.",".kCkuuuukCk.",".kkkkkkkkkk.","............"],
+  dome:  ["............","....kkkk....","..kkyyyykk..",".kyyyyyyPPk.",".kyyyMMyyPk.","kyyyyMMyyPPk","kkkkkkkkkkkk",".kCCkCCkCCk.",".kCckCckCck.",".kkkkkkkkkk.","............","............"],
   barrow:["............",".....M......","....kmk.....","....kCk.....","....kmk.....","....kCk..k..",".k..kmk.kck.","kck.kCk.kck.","kck.kCk.kkk.",".m.mkkkm.m..","..m.m.m.m...","............"]
 };
 const WORLD_ICON_MAP = { u:'u1', k:'k', C:'c4', c:'c2', R:'r3', W:'l3', y:'b3', P:'l2', M:'m3', m:'m2' };
@@ -427,6 +468,8 @@ function drawWorldCell(x, y){
     if (ch === '~') k = m > .93 ? 'm2' : ((X + Y) & 1) ? 'u3' : 'm1';
     if (ch === 'w') k = m > .95 ? 'a3' : n < .2 ? 'k' : 'a1';
     if (ch === 's') k = m > .92 ? 'w' : n < .12 ? 'c3' : 'c4';
+    if (ch === 'b') k = m > .975 ? 'h2' : n < .18 ? 'e2' : n > .9 ? 'g2' : 'g1';      // cinder barrens: dark, with the odd ember
+    if (ch === 'g') k = m > .96 ? 'b3' : n < .25 ? 'v1' : 'v2';                        // the Still Green: grass, and flowers
     px(X, Y, k);
   }
   if (ch === '^') for (const [ox, oy, s] of [[3, 2, 4], [8, 5, 5]]) for (let r = 0; r < s; r++){

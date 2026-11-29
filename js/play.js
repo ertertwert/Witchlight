@@ -109,7 +109,7 @@ function findHover(w, ox, oy, z = 1){
   const over = (x, y, wide, high) => mx >= x && mx < x + wide && my >= y && my < y + high;
   /* an enemy's picture is taller than its tile, so test the picture first */
   const enemy = w.enemies.filter(e => e.alive).sort((a, b) => (b.i + b.j) - (a.i + a.j)).find(e => {
-    const [sx, sy] = actorScreen(e, ox, oy); return e.def.look ? over(sx - 7, sy - 27, 14, 30) : over(sx - 12, sy - 14, 24, 17); });
+    const [sx, sy] = actorScreen(e, ox, oy); return e.def.look ? over(sx - 7, sy - 27, 14, 30) : e.def.big ? over(sx - 19, sy - 22, 38, 25) : over(sx - 12, sy - 14, 24, 17); });
   if (enemy && combat){
     if (w.casting !== null){ const spell = hero.spells[w.casting]; return { type:'cast', target:enemy, spell, ...spellOptions(w, spell, enemy) }; }
     return { type:'attack', target:enemy, ...attackOptions(w, enemy) };
@@ -195,11 +195,12 @@ function drawWorld(w, ox, oy, hover){
     const [sx, sy] = actorScreen(a, ox, oy);
     if (!a.alive){ if (a.kind === 'enemy'){ rect(sx - 4, sy, 8, 2, 'c1'); rect(sx - 2, sy - 1, 5, 1, 'c2'); px(sx + 1, sy - 1, 'h2'); } continue; }
     const jolt = a.shake > 0 ? ((a.shake / 45 | 0) % 2 ? 1 : -1) : 0;
-    things.push({ depth: a.x + a.y + .5, x: sx + jolt, y: sy, shadow: true, flip: a.facing > 0,
-      sprite: () => a.kind === 'hero' ? heroSprite(lookOf(a), a.walkFrame || 0) : a.kind === 'npc' ? heroSprite(a.person.look) : a.kind === 'ally' || a.def.look ? heroSprite(a.def.look, a.walkFrame || 0) : houndSprite(a.walkFrame || 0, a.def.tint) });
+    const big = a.kind === 'enemy' && a.def.big;                     // an ashmaw: a much larger picture and shadow
+    things.push({ depth: a.x + a.y + .5, x: sx + jolt, y: sy, shadow: true, big, flip: a.facing > 0,
+      sprite: () => a.kind === 'hero' ? heroSprite(lookOf(a), a.walkFrame || 0) : a.kind === 'npc' ? heroSprite(a.person.look) : a.kind === 'ally' || a.def.look ? heroSprite(a.def.look, a.walkFrame || 0) : big ? ashmawSprite(a.walkFrame || 0, a.def.tint) : houndSprite(a.walkFrame || 0, a.def.tint) });
   }
   things.sort((p, q) => p.depth - q.depth);
-  for (const t of things) if (t.shadow) stamp(shadowSprite(), t.x + 3, t.y + 1);
+  for (const t of things) if (t.shadow) stamp(t.big ? bigShadowSprite() : shadowSprite(), t.x + 3, t.y + 1);
   for (const t of things) stamp(t.sprite(), t.x, t.y, t.flip);
 
   /* a glint over containers that still hold something */
@@ -213,7 +214,7 @@ function drawWorld(w, ox, oy, hover){
   }
   if (combat) for (const e of w.enemies) if (e.alive){
     const [sx, sy] = actorScreen(e, ox, oy);
-    const top = e.def.look ? sy - 33 : sy - 21;                 // people stand taller than hounds
+    const top = e.def.look ? sy - 33 : e.def.big ? sy - 29 : sy - 21;                 // people stand taller than hounds
     rect(sx - 9, top, 18, 3, 'k'); rect(sx - 8, top + 1, Math.ceil(16 * e.hp / e.maxHp), 1, 'h3');
     if (e.conditions.frightened) text('FEAR', sx - 7, top - 7, 'm3');
   }

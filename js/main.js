@@ -126,7 +126,7 @@ function frameLoop(now){
   /* C opens the character sheet, I the pack, J the journal and K crafting; the same key closes it again. */
   if (inGame) for (const key of Input.keys){
     const panel = HOTKEYS[key.toLowerCase()];
-    if (panel && !['loot', 'options', 'levelup', 'talk', 'shop', 'saves', 'train', 'stash'].includes(wasOpen)) App.overlay = wasOpen === panel ? null : panel;
+    if (panel && !['loot', 'options', 'levelup', 'talk', 'shop', 'saves', 'train', 'stash', 'vision'].includes(wasOpen)) App.overlay = wasOpen === panel ? null : panel;
     if (key.toLowerCase() === 'l' && !wasOpen && world.mode === 'explore' && !world.result && !WorldMap.event) openLevelUp();
   }
   /* a quiet sound whenever a panel opens or closes, and the music follows where you are */

@@ -64,6 +64,9 @@ const WEAPONS = {
   stormPistol:{weight:2, icon:'arc', name:'STORM PISTOL',   skill:'relic',    ap:3, dmg:[11,18], type:'burn',     acc:20, range:9, mag:12, ammo:'cells', look:'arc'},
   glassSabre:{weight:1.5, icon:'blade', name:'GLASS-EDGED SABRE', skill:'melee', ap:3, dmg:[11,18], type:'physical', acc:20, range:1, crit:10, look:'knife'},
   poleaxe:  {weight:5, icon:'maul', name:"WARDEN'S POLEAXE", skill:'melee',   ap:4, dmg:[15,24], type:'physical', acc:15, range:1, str:6, crit:5, look:'club'},
+  /* Found, never sold: the prizes at the far ends of the map. (guess) */
+  starCleaver:{weight:4, icon:'blade', name:'STAR-IRON CLEAVER', skill:'melee', ap:4, dmg:[17,27], type:'physical', acc:15, range:1, str:6, crit:8, look:'club'},
+  tideLance:{weight:4, icon:'lance', name:"THE WARDEN'S TIDE LANCE", skill:'relic', ap:4, dmg:[16,25], type:'burn', acc:25, range:13, mag:8, ammo:'cells', look:'rifle'},
   fireFlask:{weight:0.4, icon:'flask', name:'FIRE FLASK',     skill:'throwing', ap:4, dmg:[9,16],  type:'burn',     acc:15, range:5, thrown:true, breaks:true, look:'knife'}
 };
 
@@ -82,7 +85,10 @@ const ARMOURS = {
   /* late-game armour, only in the shops (guess) */
   wardenHarness:{icon:'plate', name:"WARDEN'S HARNESS", physical:6, burn:3, evasion:-3, ward:0, weight:9, look:'plate'},
   duskweave:{icon:'coat', name:'DUSKWEAVE MANTLE', physical:3, burn:3, evasion:6, ward:15, weight:2, look:'coat'},
-  carapace: {icon:'plate', name:'RELIC CARAPACE', physical:8, burn:6, evasion:-4, ward:5, weight:12, look:'plate'}
+  carapace: {icon:'plate', name:'RELIC CARAPACE', physical:8, burn:6, evasion:-4, ward:5, weight:12, look:'plate'},
+  /* found beyond the Reach, never sold (guess) */
+  broodHide:{icon:'leathers', name:'BROOD-MOTHER HIDE', physical:7, burn:5, evasion:0, ward:5, weight:8, look:'leathers'},
+  lampMantle:{icon:'coat', name:"LAMPWRIGHT'S MANTLE", physical:4, burn:5, evasion:8, ward:25, weight:2, look:'coat'}
 };
 
 /* Headgear. The rules doc has no helmet numbers yet, so most are cosmetic
@@ -99,6 +105,8 @@ const HEADS = {
   wardedHood:{name:'WARDED HOOD',   physical:0, burn:1, ward:10, weight:0.3, look:'hood', icon:'hood', about:'GRAVE-CLOTH SEWN WITH SILVER THREAD.'},
   watchVisor:{name:'WATCH VISOR',   physical:2, burn:1, evasion:2, weight:1.5, look:'helm', icon:'helm', about:'SHORE WATCH STEEL WITH A SMOKED-GLASS SLIT. YOU SEE THE BLOW COMING.'},
   circlet:{name:"PILGRIM'S CIRCLET", physical:0, burn:1, ward:20, weight:0.2, look:'none', icon:'crown', about:'A BAND OF BARROW GLASS AND SILVER WIRE. THOUGHTS THAT ARE NOT YOURS SLIDE OFF IT.'},
+  starGlass:{name:'STAR-GLASS LENSES', physical:1, burn:2, evasion:4, ward:5, weight:0.3, look:'goggles', icon:'goggles', about:'GROUND BY THE STAR-WATCHERS. THROUGH THEM EVERYTHING MOVES A LITTLE SLOWER THAN YOU DO.'},
+  cantorMask:{name:"THE CANTOR'S MASK", physical:2, burn:3, ward:25, weight:1, look:'hood', icon:'hood', about:'A FACE OF GROWN GLASS. BEHIND IT, YOUR THOUGHTS ARE THE ONLY ONES YOU HEAR.'},
   crown:  {name:'THE HOLLOW CROWN', physical:1, burn:2, ward:15, weight:1, look:'helm',    icon:'crown',   about:'IT HUMS AGAINST YOUR SKULL. IT WAS A KING\'S ONCE.'}
 };
 
@@ -121,6 +129,8 @@ const STACKS = {
   heart:    {name:'FOUNDRY HEART', weight:2, icon:'heart', quest:true, about:'AN OLD-WORLD FURNACE CORE, STILL WARM. HARROW VESSA IN CINDERFORD WANTS IT.'},
   core:     {name:'ARCHIVE CORE', weight:1, icon:'cell', quest:true, about:'A WARM BRICK OF OLD-WORLD MEMORY. THE REEVE OF CINDERFORD WANTS IT.'},
   ledger:   {name:'CARAVAN LEDGER', weight:0.3, icon:'ledger', quest:true, about:'THE BOOK OF A CARAVAN THAT NEVER ARRIVED.'},
+  lampShard:{name:'LAMP SHARD', weight:0.5, icon:'shard', quest:true, about:'A CURVED PIECE OF GLASS THAT GLOWS LIKE A WITCHLAMP WITH NO LAMP AROUND IT. IT IS WARM, AND IT PULLS GENTLY SOUTH-EAST.'},
+  talon:    {name:'ASHMAW TALON', weight:1, icon:'knife', about:'A CLAW AS LONG AS YOUR FOREARM. PROOF YOU KILLED AN ASHMAW. TRADERS PAY WELL FOR IT.'},
   toolRoll: {name:'TOOL ROLL',   weight:1,    icon:'pouch',   about:'PLIERS, FILES AND WIRE FOR TINKERING. NO USE YET.'},
   lockpicks:{name:'LOCKPICKS',   weight:0.2,  icon:'pouch',   about:'FOR LOCKS + TRAPS. NO LOCKS IN THIS RUIN YET.'},
   coin:     {name:'COIN',        weight:0,    icon:'coin',    about:'STAMPED SCRAP THAT PASSES FOR MONEY. SPEND IT IN TOWN.'}
@@ -241,12 +251,48 @@ const ENEMIES = {
     AGI:3, PER:5, LCK:2, notice:6, machine:true, boss:true, dies:'GRINDS TO A HALT, VENTING STEAM.',
     look:{armour:'plate', head:'helm', weapon:'club', skin:0, hair:3, tone:['r3','r1']},
     attack:{name:'FORGE HAMMER', skill:68, ap:4, dmg:[12,20], type:'physical', acc:10, crit:4, range:1},
-    xp:350}
+    xp:350},
+  /* ----- beyond the Reach (far.js). Everything out here is meant to be dangerous. -----
+     big: drawn with the large beast picture (ashmawSprite in art.js). trophy: a stack you cut from it when it dies. */
+  cinderStalker:{name:'CINDER STALKER', hp:48, ap:9, evasion:18, armour:{physical:2, burn:5}, ward:20,
+    AGI:8, PER:7, LCK:4, notice:8, hound:true, noHide:true, tint:'ember', dies:'BURNS OUT FROM THE INSIDE.',
+    attack:{name:'CINDER FANGS', skill:70, ap:3, dmg:[9,15], type:'burn', acc:15, crit:5, range:1},
+    xp:140},
+  choirWight:{name:'CHOIR WIGHT', hp:60, ap:7, evasion:10, armour:{physical:3, burn:4}, ward:50,
+    AGI:5, PER:6, LCK:3, notice:6, dies:'RINGS ONCE, AND SHATTERS.',
+    look:{armour:'coat', head:'hood', weapon:'none', skin:0, hair:3, tone:['w','m2']},
+    attack:{name:'A PIERCING NOTE', skill:72, ap:4, dmg:[9,15], type:'burn', acc:15, crit:4, range:7, blight:1},
+    xp:150},
+  tideSentry:{name:'TIDE SENTRY', hp:62, ap:7, evasion:8, armour:{physical:6, burn:3}, ward:50,
+    AGI:5, PER:7, LCK:2, notice:7, machine:true, dies:'LOCKS UP AND TOPPLES.',
+    look:{armour:'plate', head:'helm', weapon:'arc', skin:0, hair:3, tone:['b2','b1']},
+    attack:{name:'TIDE BOLT', skill:70, ap:4, dmg:[10,16], type:'burn', acc:15, crit:4, range:9},
+    xp:150},
+  /* The ashmaw: a mini-boss wherever you meet one. Two bites a turn, and each can take a quarter of your health. */
+  ashmaw:{name:'ASHMAW', hp:150, ap:8, evasion:8, armour:{physical:6, burn:3}, ward:40,
+    AGI:6, PER:7, LCK:4, notice:8, hound:true, noHide:true, big:true, tint:'maw', trophy:'talon', dies:'CRASHES DOWN AND DOES NOT MOVE AGAIN.',
+    attack:{name:'REND', skill:80, ap:3, dmg:[14,24], type:'physical', acc:15, crit:8, range:1},
+    xp:350},
+  broodMother:{name:'BROOD MOTHER', hp:220, ap:8, evasion:6, armour:{physical:7, burn:4}, ward:50,
+    AGI:5, PER:7, LCK:4, notice:8, hound:true, noHide:true, big:true, boss:true, tint:'brood', trophy:'talon', dies:'FALLS ACROSS HER NEST WITH A SOUND LIKE A WALL COMING DOWN.',
+    attack:{name:'REND', skill:85, ap:3, dmg:[16,26], type:'physical', acc:15, crit:8, range:1},
+    xp:600},
+  tideWarden:{name:'TIDE WARDEN', hp:170, ap:7, evasion:6, armour:{physical:8, burn:5}, ward:60,
+    AGI:4, PER:8, LCK:3, notice:8, machine:true, boss:true, dies:'SALUTES, AND GOES DARK.',
+    look:{armour:'plate', head:'helm', weapon:'rifle', skin:0, hair:3, tone:['m2','m1']},
+    attack:{name:'TIDE LANCE', skill:78, ap:4, dmg:[13,21], type:'burn', acc:20, crit:5, range:10},
+    xp:500},
+  cantor:{name:'THE CANTOR', hp:150, ap:7, evasion:12, armour:{physical:4, burn:6}, ward:70,
+    AGI:6, PER:7, LCK:5, notice:8, boss:true, dies:'LETS THE NOTE GO AT LAST.',
+    look:{armour:'coat', head:'hood', weapon:'none', skin:0, hair:3, tone:['m3','m2']},
+    attack:{name:'THE LAST NOTE', skill:80, ap:4, dmg:[12,20], type:'burn', acc:20, crit:6, range:8, blight:1},
+    xp:500}
 };
 /* Which letter in an area's object grid stands for which enemy. Lower-case letters and digits only:
    capital letters are kept for the people in towns. */
 const ENEMY_CODES = { h:'ashHound', y:'blightHound', v:'reaver', g:'reaverGun', z:'wight', e:'sentry',
-  u:'rustHound', k:'glassStalker', n:'boneWarden', a:'reaverBrute', 1:'reaverChief', 2:'hollowKing', 3:'forgeHulk' };
+  u:'rustHound', k:'glassStalker', n:'boneWarden', a:'reaverBrute', 1:'reaverChief', 2:'hollowKing', 3:'forgeHulk',
+  j:'cinderStalker', i:'choirWight', x:'tideSentry', 4:'ashmaw', 5:'broodMother', 6:'tideWarden', 7:'cantor' };
 
 const RANDOM_NAMES = ['MARA','JONAH','WREN','CASS','ODELL','TAMSIN','BRAM','ISOLDE','RHETT','NELL','CORBIN','SABLE'];
 /* Cosmetic choices. Values are palette colour names: [light, shade]. */

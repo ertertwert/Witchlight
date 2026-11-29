@@ -136,6 +136,7 @@ function takePerk(ch, perk){
 }
 /* Blight, from blighted ground or (in hard mode) your own spells. Each 3 costs 1 max health. */
 function addBlight(ch, amount){
+  if (amount > 0 && Game.flags.lampEnd === 'lit') return;      // the main quest's good ending: the Blight cannot take hold in you (story.js)
   if (amount > 0) playSound('blight');
   ch.blight = Math.max(0, ch.blight + amount);          // a negative amount eases it
   ch.maxHp = Math.max(1, ch.baseMaxHp - Math.floor(ch.blight / BLIGHT_PER_HP));

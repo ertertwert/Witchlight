@@ -91,6 +91,7 @@ function unpackGame(g, slot){
   }
   Object.assign(WorldMap, { busy:false, event:null, x:g.pos.x, y:g.pos.y, hover:null, look:{ x:0, y:0 } });
   Pack.selected = null; Pack.menu = null; Pack.page = 0;
+  beginStory();                    // story.js: a game saved before the main quest existed gets the dream now
 }
 
 /* ---------- slots ---------- */

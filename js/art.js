@@ -21,6 +21,8 @@ const TEX = {
     if (edge&&(X&1)) return 'a1'; if (m<.012) return 'm1'; if (n<.14) return 'a1'; if (n>.93) return 'c1'; return 'a2'; },
   salt:(u,w,X,Y,edge)=>{ const n=hash(X>>1,Y,44), m=hash(X,Y,45);
     if (edge&&(X&1)) return 'c3'; if (m<.015) return 'c2'; if (n<.12) return 'c3'; if (n>.9) return 'w'; return 'c4'; },
+  grass:(u,w,X,Y,edge)=>{ const n=hash(X>>1,Y,46), m=hash(X,Y,47);
+    if (edge&&(X&1)) return 'v1'; if (m<.012) return 'b3'; if (m>.99) return 'w'; if (n<.22) return 'v1'; return 'v2'; },
   metal:(u,w,X,Y)=>{ const n=hash(X>>1,Y,42);
     if (Math.abs(u)>.46||Math.abs(w)>.46) return 'a1'; if (Math.abs(u)<.03) return 'c1';
     if (n<.05) return 'r2'; if (n>.95) return 'c3'; return 'c2'; }
@@ -263,7 +265,10 @@ const HOUND_TINTS = {
   ash:   {k:'k',A:'c2',a:'c1',E:'h3',h:'h2',w:'w'},
   blight:{k:'k',A:'m1',a:'u3',E:'m3',h:'m2',w:'m3'},
   rust:  {k:'k',A:'r3',a:'r1',E:'m2',h:'c3',w:'c4'},
-  glass: {k:'k',A:'m3',a:'m2',E:'h3',h:'w',w:'w'}
+  glass: {k:'k',A:'m3',a:'m2',E:'h3',h:'w',w:'w'},
+  ember: {k:'k',A:'r2',a:'r1',E:'b3',h:'r4',w:'h3'},
+  maw:   {k:'k',A:'a3',a:'a1',E:'h3',h:'h2',w:'w'},
+  brood: {k:'k',A:'r2',a:'r1',E:'m3',h:'m2',w:'w'}
 };
 const houndSprite = (frame = 0, tint = 'ash') => bake('hound' + frame + (tint || 'ash'), 26, 16, 12, 13, 0, 0, () => {
   sprite(HOUND, HOUND_TINTS[tint || 'ash'], -12, -13);
@@ -271,6 +276,40 @@ const houndSprite = (frame = 0, tint = 'ash') => bake('hound' + frame + (tint ||
   if (frame === 2) liftLeg(14, 6, 10, 13);
 });
 const shadowSprite = () => bake('shadow', 20, 10, 10, 5, 0, 0, () => drawShadow(0, 0, 7, 3));
+
+/* ---------- ashmaw (faces left): the big beast of the far wilds ----------
+   Horned, spined and nearly twice the size of a hound. Uses the same colour letters as the hound,
+   so HOUND_TINTS recolours it too ('maw' for an ashmaw, 'brood' for the brood mother). */
+const ASHMAW = [
+"...............k....k....k..............",
+"..............khk..khk..khk.............",
+"....k.........khkkkkhkkkkhkkk...........",
+"...kwk.....kkkAAAAAAAAAAAAAAAkk.........",
+"...kwk...kkAAAAAhAAAAAhAAAAAAAAkk.......",
+"..kwAkkkkAAAAAAAAAAAAAAAAAhAAAAAAk......",
+".kkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAk.....",
+"kAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAk....",
+"kEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAk...",
+"kAAAAAAAaAAAAAAAAAAAAAAAAAAAAAAAAAAAAkk.",
+"kAAAAAAaaAAAAAAAAAAAAAAAAAAAAAAAAAAAaAAk",
+".kwkwkwaaAAAAAAAAAAAAAAAAAAAAAAAAAAakaak",
+"..kkkkkaaaAAAAAAaaaaaaaaaAAAAAAAAAak.kk.",
+"..kwkwkaaaAAAAAaaaaaaaaaaaaAAAAAAaak....",
+".kAAAAAaaaAAAAakkkkkkkkkkkaaAAAAAaak....",
+"..kkkkkkaaAAAak..........kaaAAAAaak.....",
+"........kaAAAAk..........kaAAAAAak......",
+"........kaAAAAk...........kaAAAAak......",
+".......kaAAAAk............kaAAAAk.......",
+".......kaAAAAk............kaAAAAk.......",
+"......kaAAAAAk...........kaAAAAAk.......",
+"......kwAwAwAk...........kwAwAwAk.......",
+"......kwkwkwkk...........kwkwkwkk......."];
+const ashmawSprite = (frame = 0, tint = 'maw') => bake('ashmaw' + frame + tint, 40, 23, 20, 22, 0, 0, () => {
+  sprite(ASHMAW, HOUND_TINTS[tint], -20, -22);
+  if (frame === 1) liftLeg(6, 8, 16, 22);
+  if (frame === 2) liftLeg(25, 9, 16, 22);
+});
+const bigShadowSprite = () => bake('shadowBig', 36, 16, 18, 8, 0, 0, () => drawShadow(0, 0, 14, 5));
 
 /* Where a road leaves the map: a brass ring with arrowheads. */
 function drawExit(cx, cy){
@@ -345,6 +384,15 @@ function drawLamp(cx, cy){
   block(cx, cy, 3, 2, () => 'c2', plain('c2','c1'), plain('c1','a1'));
   rect(cx - 1, cy - 26, 2, 25, 'a1'); rect(cx - 1, cy - 26, 1, 25, 'c1');
   rect(cx - 3, cy - 33, 6, 7, 'k'); rect(cx - 2, cy - 32, 4, 5, 'm2'); rect(cx - 1, cy - 31, 2, 3, 'm3'); rect(cx - 3, cy - 34, 6, 1, 'c2');
+}
+/* The First Lamp, at the end of the main quest (story.js): a witchlamp as tall as a tree. */
+function drawFirstLamp(cx, cy){
+  block(cx, cy, 9, 3, TEX.stone, plain('c3','c2'), plain('c2','c1'));
+  block(cx, cy - 3, 5, 3, TEX.cap, plain('c3','c2'), plain('c2','c1'));
+  rect(cx - 2, cy - 38, 4, 33, 'a1'); rect(cx - 2, cy - 38, 1, 33, 'c2'); rect(cx - 1, cy - 38, 1, 33, 'c1');
+  for (const y of [-14, -24, -34]) rect(cx - 3, cy + y, 6, 1, 'b2');                    // brass bands
+  rect(cx - 6, cy - 50, 12, 12, 'k'); rect(cx - 5, cy - 49, 10, 10, 'm2'); rect(cx - 3, cy - 47, 6, 6, 'm3'); rect(cx - 1, cy - 45, 2, 2, 'w');
+  rect(cx - 7, cy - 51, 14, 1, 'b3'); rect(cx - 7, cy - 39, 14, 1, 'b3'); rect(cx - 1, cy - 49, 1, 10, 'b2'); rect(cx - 4, cy - 52, 8, 1, 'b2');
 }
 function drawLocker(cx, cy){
   block(cx, cy, 6, 17, () => 'c4', (ax, v) => v === 0 ? 'c4' : ax === 1 ? 'c2' : v % 8 === 7 ? 'c2' : 'c3',

@@ -158,7 +158,7 @@ lastlight:{ id:'lastlight', name:'LASTLIGHT', town:true,
   loot:{ '%':{ name:'YOUR STRONGBOX', items:() => [] } },          // the house you can buy from Warden Osk (home.js)
   people:{ G:'osk', T:'tilda', B:'ashlock', I:'jory', P:'pip', K:'kestrel', M:'marrow' }}
 };
-const GROUND_TYPES = { '.':'dirt', '=':'road', 'f':'floor', 'c':'cave', 'v':'metal', 'n':'salt' };
+const GROUND_TYPES = { '.':'dirt', '=':'road', 'f':'floor', 'c':'cave', 'v':'metal', 'n':'salt', 'g':'grass' };
 /* solid: cannot be walked through. sight: blocks line of sight.
    cover: waist-high, gives -20 to shots at someone standing behind it. */
 const OBJECT_TYPES = {
@@ -179,6 +179,7 @@ const OBJECT_TYPES = {
   'd':{ solid:true, cover:true,  draw:drawConsole, shadow:true },
   'q':{ solid:true, cover:true,  draw:drawCoffin },
   'l':{ solid:true, draw:drawLamp, glow:true },
+  '!':{ solid:true, sight:true, draw:drawFirstLamp, glow:true },      // the First Lamp (far.js, story.js)
   'X':{ exit:true, draw:drawExit },
   '>':{ stairs:true, draw:drawStairsDown },      // stairs: see area.stairs in depths.js
   '<':{ stairs:true, draw:drawStairsUp }

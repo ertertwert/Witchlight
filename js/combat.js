@@ -136,7 +136,7 @@ async function startCombat(world, everyone){
   fighters.sort((a, b) => b.init - a.init || luck(b) - luck(a) || (a.kind === 'hero' ? -1 : 1));
   world.order = fighters; world.turnIndex = -1;
   playSound(pack.every(e => e.def.hound) ? 'growl' : 'alarm');
-  say(world, (pack.every(e => e.def.hound) ? 'THE HOUNDS HAVE YOUR SCENT.' : 'YOU HAVE BEEN SEEN.') + ' INITIATIVE: ' + fighters.map(a => (a.kind === 'hero' ? 'YOU' : a.kind === 'ally' ? a.name.split(' ')[0] : a.name.split(' ').pop()) + ' ' + a.init).join(', ') + '.', 'h3');
+  say(world, (pack.every(e => e.def.big) ? 'IT HAS SEEN YOU, AND IT IS HUNGRY.' : pack.every(e => e.def.hound) ? 'THE HOUNDS HAVE YOUR SCENT.' : 'YOU HAVE BEEN SEEN.') + ' INITIATIVE: ' + fighters.map(a => (a.kind === 'hero' ? 'YOU' : a.kind === 'ally' ? a.name.split(' ')[0] : a.name.split(' ').pop()) + ' ' + a.init).join(', ') + '.', 'h3');
   await wait(500);
   await nextTurn(world);
 }
@@ -219,6 +219,7 @@ function hurt(world, target, amount){
     world.fightXp += target.def.xp; world.fightKills++;
     if (target.def.hound && !target.def.noHide && d100() <= HIDE_CHANCE + world.hero.skills.survival / 2) world.fightHides++;      // skinned after the fight
     questEvent('kill', target);                  // quests.js
+    if (target.def.trophy){ takeItem(world.hero, makeStack(target.def.trophy, 1)); say(world, 'YOU CUT A ' + STACKS[target.def.trophy].name.split(' ').pop() + ' FROM THE CARCASS.', 'b3'); }
   }
   if (target.kind === 'ally'){ Game.party.splice(Game.party.indexOf(target), 1); say(world, target.name + ' FALLS AND DOES NOT RISE.', 'h3'); return; }
   say(world, target.kind === 'hero' ? 'YOU FALL. THE ROAD KEEPS WHAT IT TAKES.' : 'THE ' + target.name + ' ' + (target.def.dies || 'CRUMBLES TO CINDERS.'), target.kind === 'hero' ? 'h3' : 'b3');
