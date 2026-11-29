@@ -94,10 +94,10 @@ addEventListener('keydown', e => {
   }
   firstGesture();
   Input.keys.push(e.key);
-  if (e.key === ' ' || e.key === 'Backspace' || e.key.startsWith('Arrow')) e.preventDefault();
+  if (e.key === ' ' || e.key === 'Backspace' || e.key === 'Tab' || e.key.startsWith('Arrow')) e.preventDefault();
 });
 
-const HOTKEYS = { c:'sheet', i:'pack', j:'journal', k:'craft' };
+const HOTKEYS = { c:'sheet', tab:'sheet', i:'pack', j:'journal', q:'journal', k:'craft' };
 let lastTime = performance.now();
 function frameLoop(now){
   const dt = Math.min(50, now - lastTime); lastTime = now;

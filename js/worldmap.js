@@ -92,11 +92,12 @@ const campDanger = ch => Math.round(Math.min(90, Math.max(CAMP_DANGER_MIN, encou
 const Game = { hero:null, clock:0, pos:{ x:0, y:0 }, areas:{}, known:{}, shops:{}, quests:{}, learned:{}, party:[], flags:{}, kills:{}, encounters:0,
   slot:null };                     // which save slot this game uses (save.js); null until it is first saved
 const WorldMap = { busy:false, event:null, x:0, y:0, step:0, hover:null, look:{ x:0, y:0 }, zoom:2, zoomBack:2 };      // look: how far the arrow keys have slid the view
-/* How big the map is drawn: the mouse wheel steps through these, and M jumps to the first one
-   (the whole map in one view) and back to where you were. WorldMap.zoom is a place in this list. */
+/* How big the map is drawn. WorldMap.zoom is a place in this list: 0 is the whole map in one view,
+   which only M shows (M again goes back). The mouse wheel only swaps between the other two:
+   a little zoomed out, and normal. */
 const VIEW_PX_H = VIEW_H * CELL;
 const ZOOM_FIT = Math.min(SCREEN_W / (WORLD_W * CELL), VIEW_PX_H / (WORLD_H * CELL));
-const ZOOMS = [ZOOM_FIT, .5, 1, 2];
+const ZOOMS = [ZOOM_FIT, .75, 1];
 
 function startGame(ch){
   Object.assign(Game, { hero:ch, clock:17 * 60 + 30, pos:{ x:6, y:2 }, areas:{}, known:{ ruin:true }, shops:{}, quests:{}, learned:{}, party:[], flags:{}, kills:{}, encounters:0, slot:null });
@@ -417,7 +418,7 @@ Screens.worldmap = function(){
   if (idle && !App.overlay) for (const key of Input.keys){ const d = panKey(key); if (d){ WorldMap.look.x += d[0] * 3; WorldMap.look.y += d[1] * 2; } }
   /* The mouse wheel zooms. M shows the whole map, and M again goes back to the zoom you had. */
   if (!App.overlay && !WorldMap.event){
-    if (Input.wheel) WorldMap.zoom = clamp(WorldMap.zoom - Math.sign(Input.wheel), 0, ZOOMS.length - 1);
+    if (Input.wheel && !(WorldMap.zoom === 0 && Input.wheel > 0)) WorldMap.zoom = clamp(WorldMap.zoom - Math.sign(Input.wheel), 1, ZOOMS.length - 1);
     if (Input.keys.some(key => key.toLowerCase() === 'm')){
       if (WorldMap.zoom === 0) WorldMap.zoom = WorldMap.zoomBack || 2; else { WorldMap.zoomBack = WorldMap.zoom; WorldMap.zoom = 0; }
     }
@@ -443,7 +444,9 @@ Screens.worldmap = function(){
     if (!onMap(l)) continue;
     if (l.hidden) zoomed(() => sprite(WORLD_ICONS[l.icon], WORLD_ICON_MAP, l.x * CELL, l.y * CELL));
     if (z < 1 && !Game.known[l.id]) continue;                            // zoomed out: only the names you know, to keep it readable
-    const name = Game.known[l.id] ? l.name : 'UNKNOWN', x = clamp(sx(l.x + .5) - (textWidth(name) >> 1), 2, SCREEN_W - textWidth(name) - 2), y = sy(l.y + 1) + 2;
+    const name = Game.known[l.id] ? l.name : 'UNKNOWN', mid = sx(l.x + .5), y = sy(l.y + 1) + 2;
+    if (mid < 0 || mid > SCREEN_W) continue;                             // the place itself is off the screen
+    const x = clamp(mid - (textWidth(name) >> 1), 2, SCREEN_W - textWidth(name) - 2);    // keep the whole name readable at the edges
     text(name, x + 1, y + 1, 'k'); text(name, x, y, Game.known[l.id] ? 'w' : 'c3');
   }
 
@@ -478,12 +481,12 @@ Screens.worldmap = function(){
   if (uiButton(X[1], 178, 42, 'CAMP', { disabled: !idle, hint:'CAMP ' + CAMP_HOURS + 'H: FULL FOCUS, HALF HEALTH, -' + CAMP_BLIGHT + ' BLIGHT. AMBUSH RISK ' + campDanger(ch) + '%, MORE EACH NIGHT HERE.' })) makeCamp();
   if (uiButton(X[2], 178, 42, 'LEVEL UP', { disabled: !idle || !canLevel, hot: idle && !!canLevel, hint: canLevel ? 'SPEND YOUR LEVEL GAINS (L)' : 'NOTHING TO SPEND YET' })) openLevelUp();
   if (uiButton(X[0], 192, 42, 'PACK', { disabled: !idle, hint:'PACK (I)' })) App.overlay = 'pack';
-  if (uiButton(X[1], 192, 42, 'SHEET', { disabled: !idle, hint:'CHARACTER SHEET (C)' })) App.overlay = 'sheet';
+  if (uiButton(X[1], 192, 42, 'SHEET', { disabled: !idle, hint:'CHARACTER SHEET (C OR TAB)' })) App.overlay = 'sheet';
   if (uiButton(X[2], 192, 42, 'OPTIONS')) App.overlay = 'options';
   const under = terrainAt(Game.pos.x, Game.pos.y);
   text(here ? 'AT ' + here.name : under.name + ' - ' + hoursText(travelMinutes(ch, under)) + ' A STEP', 255, 208, 'c4');
 
-  if (uiButton(300, 3, 40, 'QUESTS', { disabled: !idle, hint:'JOURNAL: YOUR QUESTS (J)' })) App.overlay = 'journal';
+  if (uiButton(300, 3, 40, 'QUESTS', { disabled: !idle, hint:'JOURNAL: YOUR QUESTS (J OR Q)' })) App.overlay = 'journal';
   if (uiButton(342, 3, 38, 'CRAFT', { disabled: !idle, hint:'CRAFTING: MAKE THINGS FROM MATERIALS (K)' })) App.overlay = 'craft';
   const banner = 'DAY ' + ((Game.clock / 1440 | 0) + 1) + ' - ' + clockText(Game.clock) + ' - ' + WORLD_NAME;
   frame(4, 4, textWidth(banner) + 10, 11, 'u2'); text(banner, 9, 7, 'b3');

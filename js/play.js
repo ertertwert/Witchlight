@@ -298,10 +298,10 @@ function drawTopBar(w, hover){
   if (hint){ frame(4, 17, textWidth(hint) + 10, 11, 'u1'); text(hint, 9, 20, 'w'); }
   drawParty(4, 31);
   if ((w.hero.pointsToSpend || w.hero.perksToPick) && !w.result && w.mode === 'explore' && uiButton(206, 3, 56, 'LEVEL UP', { hot:true, hint:'SPEND YOUR LEVEL GAINS (L)' })) openLevelUp();
-  if (uiButton(120, 3, 40, 'QUESTS', { hint:'JOURNAL: YOUR QUESTS (J)' })) App.overlay = 'journal';
+  if (uiButton(120, 3, 40, 'QUESTS', { hint:'JOURNAL: YOUR QUESTS (J OR Q)' })) App.overlay = 'journal';
   if (uiButton(162, 3, 36, 'CRAFT', { hint:'CRAFTING: MAKE THINGS FROM MATERIALS (K)' })) App.overlay = 'craft';
   if (uiButton(264, 3, 34, 'PACK', { hint:'PACK: WHAT YOU CARRY AND WEAR (I)' })) App.overlay = 'pack';
-  if (uiButton(300, 3, 36, 'SHEET', { hint:'CHARACTER SHEET (C)' })) App.overlay = 'sheet';
+  if (uiButton(300, 3, 36, 'SHEET', { hint:'CHARACTER SHEET (C OR TAB)' })) App.overlay = 'sheet';
   if (uiButton(338, 3, 42, 'OPTIONS')) App.overlay = 'options';
 }
 

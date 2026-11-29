@@ -113,7 +113,7 @@ function startQuest(id){
   Game.quests[id] = { done:false, count:0 };
   if (QUESTS[id].start) QUESTS[id].start();
   playSound('quest');
-  say(world, 'NEW QUEST: ' + QUESTS[id].name + '. (J OPENS YOUR JOURNAL)', 'm2');
+  say(world, 'NEW QUEST: ' + QUESTS[id].name + '. (J OR Q OPENS YOUR JOURNAL)', 'm2');
 }
 /* Something happened in the world; let every open quest hear about it. */
 function questEvent(kind, subject){
